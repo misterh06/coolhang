@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#f4eee5" />
+<link rel="manifest" href="manifest.json" />
+<title>Coollang Tennis</title>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--accent:#38bdf8;--border:#334155}
+:root{--accent-contrast:#04202e;--chart-1:#38bdf8;--chart-2:#4ade80;--chart-3:#c084fc;--chart-4:#facc15;--chart-5:#f87171;--chart-6:#fb923c;--row-hover:rgba(56,189,248,.08)}
+body[data-theme="roland-garros"]{--bg:#f4eee5;--card:#fffaf2;--text:#33251f;--muted:#786b61;--accent:#a9432b;--accent-contrast:#fffaf2;--border:#dfcdb9;--chart-1:#a9432b;--chart-2:#56784a;--chart-3:#d4a84e;--chart-4:#7b2cbf;--chart-5:#819b69;--chart-6:#277da1;--row-hover:rgba(169,67,43,.08)}
+body[data-theme="wimbledon"]{--bg:#8fb85d;--card:#fbfcf8;--text:#21372b;--muted:#2f452e;--accent:#315c42;--accent-contrast:#fff;--border:#cbd6c7;--chart-1:#315c42;--chart-2:#80659a;--chart-3:#b99a45;--chart-4:#4b9cd3;--chart-5:#a35b52;--chart-6:#5f8290;--row-hover:rgba(49,92,66,.08)}
+body[data-theme="us-open"]{--bg:#145da0;--card:#102b51;--text:#f4f7ff;--muted:#d6e5f7;--accent:#36a9ff;--accent-contrast:#071b3a;--border:#3e70a2;--chart-1:#36a9ff;--chart-2:#d9e64c;--chart-3:#ff7f50;--chart-4:#54d6c5;--chart-5:#e056a0;--chart-6:#7654d8;--row-hover:rgba(54,169,255,.1)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);padding:20px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+h1{margin:0;font-size:1.5rem}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select,button,input{background:var(--card);color:var(--text);border:1px solid var(--border);padding:8px 12px;border-radius:8px;font-size:.95rem}
+select,button{cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-contrast);font-weight:700;border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:wait}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-contrast);border-color:var(--accent);font-weight:700}
+.controls label{color:var(--muted);font-size:.9rem}
+#status{color:var(--muted);font-size:.9rem;margin-bottom:8px}
+.battery-status{color:var(--muted);font-size:.9rem;margin-bottom:8px}
+#syncLog{color:var(--muted);font-size:.85rem;margin-bottom:16px;white-space:pre-line}
+.error{background:#450a0a;border:1px solid #ef4444;color:#fecaca;padding:12px;border-radius:8px;margin-bottom:16px;display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.kpi,.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
+.kpi-label{color:var(--muted);font-size:.85rem}
+.kpi-value{font-size:1.5rem;font-weight:700;margin-top:4px;color:var(--accent)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px}
+.chart-wide{grid-column:1/-1}
+.chart-pair-wide{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.partner-comparison-type-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;min-width:0}
+.partner-comparison-type-row>.chart-note{grid-column:1/-1;margin:0}
+.partner-comparison-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
+.partner-comparison-pair>.chart-note{grid-column:1/-1;margin:0}
+.partner-comparison-type-row>.card,.partner-comparison-pair>.card{min-width:0}
+.partner-comparison-type-row canvas,.partner-comparison-pair canvas{max-width:100%}
+@media(max-width:700px){.chart-pair-wide{grid-template-columns:1fr}}
+@media(max-width:700px){.partner-comparison-type-row{grid-template-columns:1fr}}
+@media(max-width:700px){.partner-comparison-pair{grid-template-columns:1fr}}
+.session-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.session-filter label{color:var(--muted)}
+.partner-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+.partner-fields label{display:grid;gap:6px;color:var(--muted);font-size:.9rem}
+.partner-heatmaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.partner-heatmap{min-width:0;border:1px solid var(--border);border-radius:8px;padding:12px}
+.partner-heatmap h3{margin:0 0 4px;font-size:1rem}
+.partner-heatmap-meta,.heatmap-axis-title{color:var(--muted);font-size:.8rem}
+.heatmap-scroll{overflow-x:auto;margin-top:8px}
+.heatmap-grid{display:grid;gap:3px;width:max-content;min-width:100%;align-items:stretch}
+.heatmap-axis{display:grid;place-items:center;min-height:28px;color:var(--muted);font-size:.68rem;white-space:nowrap}
+.heatmap-cell{display:grid;place-items:center;min-width:34px;min-height:28px;border:1px solid var(--border);border-radius:3px;font-size:.68rem;font-variant-numeric:tabular-nums}
+.heatmap-cell.empty{background:var(--bg);color:var(--muted)}
+.heatmap-legend{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:.8rem}
+.heatmap-gradient{width:120px;height:10px;border-radius:6px;background:linear-gradient(90deg,hsl(220,75%,92%),hsl(0,75%,47%))}
+#partnerStatus{color:var(--muted);min-height:1.4em;margin:10px 0 0}
+.icon-button{width:36px;height:36px;padding:0;display:grid;place-items:center;font-size:1.1rem}
+.icon-button:disabled{cursor:not-allowed}
+.partner-dialog{width:min(420px,calc(100vw - 32px));border:1px solid var(--border);border-radius:12px;padding:20px;background:var(--card);color:var(--text);box-shadow:0 16px 48px rgba(0,0,0,.3)}
+.partner-dialog::backdrop{background:rgba(15,23,42,.65)}
+.partner-dialog h2{margin:0 0 8px;font-size:1.15rem}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.chart-note{color:var(--muted);font-size:.9rem;margin:-4px 0 12px}
+.card h2{margin:0 0 12px;font-size:1.05rem}
+.chart-box{position:relative;height:280px}
+.chart-box.timeline-chart{height:360px}
+.timeline-scroll-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.timeline-scroll-controls label,.timeline-scroll-status{color:var(--muted);font-size:.85rem}
+#timelineScrollbar{flex:1 1 240px;min-width:160px;padding:0;accent-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--border)}
+th{color:var(--muted)}
+tr:hover td{background:var(--row-hover);cursor:pointer}
+</style>
+</head>
+<body data-theme="roland-garros">
+<header>
+  <h1>Coollang Tennis</h1>
+  <div class="controls">
+    <button id="syncBtn" class="primary">Synchroniser le capteur</button>
+    <button id="batteryBtn" type="button">Lire la batterie</button>
+    <select id="sessionSelect"><option value="ALL">Toutes les séances</option></select>
+    <button id="editPartnerBtn" class="icon-button" type="button" aria-label="Modifier le partenaire d’une séance" title="Modifier le partenaire" disabled>✎</button>
+    <label for="themeSelect">Thème</label>
+    <select id="themeSelect" aria-label="Thème visuel">
+      <option value="classic">Classique</option>
+      <option value="roland-garros" selected>Roland-Garros</option>
+      <option value="wimbledon">Wimbledon</option>
+      <option value="us-open">US Open</option>
+    </select>
+    <button id="reloadBtn">Actualiser</button>
+  </div>
+</header>
+<div id="status">Chargement...</div>
+<div id="batteryStatus" class="battery-status" aria-live="polite">Batterie : non lue</div>
+<div id="syncLog"></div>
+<div id="errorBox" class="error"></div>
+
+<div class="tabs" role="tablist" aria-label="Vues des statistiques">
+  <button class="tab" id="dashboardTab" type="button" role="tab" aria-selected="true" aria-controls="dashboardPanel">Tableau de bord</button>
+  <button class="tab" id="analysisTab" type="button" role="tab" aria-selected="false" aria-controls="sessionAnalysisPanel" tabindex="-1">Analyse de séance</button>
+  <button class="tab" id="partnerComparisonTab" type="button" role="tab" aria-selected="false" aria-controls="partnerComparisonPanel" tabindex="-1">Comparaison partenaires</button>
+  <button class="tab" id="partnerEvolutionTab" type="button" role="tab" aria-selected="false" aria-controls="partnerEvolutionPanel" tabindex="-1">Séances par adversaire</button>
+</div>
+
+<main id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab">
+<section class="kpis">
+  <div class="kpi"><div class="kpi-label">Coups</div><div class="kpi-value" id="kpiTotal">-</div></div>
+  <div class="kpi"><div class="kpi-label">Vitesse moy. (km/h)</div><div class="kpi-value" id="kpiSpeedAvg">-</div></div>
+  <div class="kpi"><div class="kpi-label">Vitesse max (km/h)</div><div class="kpi-value" id="kpiSpeedMax">-</div></div>
+  <div class="kpi"><div class="kpi-label">Force moy.</div><div class="kpi-value" id="kpiForceAvg">-</div></div>
+  <div class="kpi"><div class="kpi-label">Sweet spot</div><div class="kpi-value" id="kpiSweet">-</div></div>
+  <div class="kpi"><div class="kpi-label">CD / Revers</div><div class="kpi-value" id="kpiHand">-</div></div>
+</section>
+
+<section class="charts">
+  <div class="card"><h2>Types de coups</h2><div class="chart-box"><canvas id="chartTypes"></canvas></div></div>
+  <div class="card"><h2>Coup droit vs revers par type</h2><div class="chart-box"><canvas id="chartHandType"></canvas></div></div>
+  <div class="card"><h2>Évolution par séance</h2><div class="chart-box"><canvas id="chartTrend"></canvas></div></div>
+  <div class="card"><h2>Distribution des vitesses (km/h)</h2><p class="chart-note">Paliers de 5 km/h : dégradé vert vers rouge, puis violet foncé à partir de 120 km/h.</p><div class="chart-box"><canvas id="chartSpeedDist"></canvas></div></div>
+</section>
+
+<section class="card">
+  <h2>Séances (cliquer pour filtrer)</h2>
+  <div style="overflow-x:auto"><table>
+    <thead><tr><th>Séance</th><th>Partenaire</th><th>Coups</th><th>Vitesse moy. (km/h)</th><th>Vitesse max (km/h)</th><th>Force moy.</th><th>Sweet</th></tr></thead>
+    <tbody id="sessionsBody"></tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Coups par date et heure</h2>
+  <div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table>
+    <thead><tr><th>Date et heure</th><th>Type</th><th>Main</th><th>Vitesse (km/h)</th><th>Force</th><th>Angle brut</th><th>Sweet</th></tr></thead>
+    <tbody id="shotsBody"></tbody>
+  </table></div>
+</section>
+</main>
+
+<main id="sessionAnalysisPanel" role="tabpanel" aria-labelledby="analysisTab" hidden>
+  <section class="card">
+    <h2>Analyse de la séance</h2>
+    <p id="sessionAnalysisMessage">Choisissez une séance dans le menu pour afficher ses statistiques.</p>
+    <div class="session-filter">
+      <label for="sessionTypeFilter">Filtrer par type de coup</label>
+      <select id="sessionTypeFilter" disabled><option value="ALL">Tous les types</option></select>
+    </div>
+    <div id="sessionAnalysisCharts" class="charts" hidden>
+      <div class="card"><h2>Nombre de coups par tranche de 5 minutes</h2><div class="chart-box"><canvas id="chartSessionShots"></canvas></div></div>
+      <div class="card"><h2>Vitesse moyenne (km/h) par tranche de 5 minutes</h2><div class="chart-box"><canvas id="chartSessionSpeed"></canvas></div></div>
+      <div class="card"><h2>Force moyenne et maximale par tranche de 5 minutes (valeur brute)</h2><div class="chart-box"><canvas id="chartSessionForce"></canvas></div></div>
+      <div class="card"><h2>Coups par type</h2><div class="chart-box"><canvas id="chartSessionTypes"></canvas></div></div>
+      <div class="card"><h2>Vitesses moyenne, maximale et minimale par type (km/h)</h2><div class="chart-box"><canvas id="chartSessionTypeSpeed"></canvas></div></div>
+      <div class="card"><h2>Force moyenne et maximale par type (valeur brute)</h2><div class="chart-box"><canvas id="chartSessionTypeForce"></canvas></div></div>
+      <div class="chart-pair-wide">
+        <div class="card"><h2>Répartition de l’angle brut par type</h2><p class="chart-note">Chaque ligne représente un type de coup; les colonnes regroupent les angles bruts en une vingtaine de tranches. La couleur indique la part des coups du type dans la tranche; survolez un point pour voir la plage et l’effectif. Aucune conversion en degrés n’est appliquée.</p><div class="chart-box"><canvas id="chartSessionAngleDistribution"></canvas></div></div>
+        <div class="card"><h2>Force vs vitesse — densité des coups</h2><p class="chart-note">Chaque bulle regroupe les coups dans une tranche de vitesse de 5 km/h et une tranche de force brute. Sa taille et sa couleur indiquent le nombre de coups dans cette zone.</p><div class="chart-box"><canvas id="chartSessionForceSpeed"></canvas></div></div>
+      </div>
+      <div class="card chart-wide"><h2>Séries d’échanges estimées — coups consécutifs</h2><p class="chart-note">Une nouvelle série commence si l’intervalle dépasse 4,5 s, ou 2,5 s si l’un des deux coups est une volée (type 2). Les séries d’un seul coup sont isolées et ne comptent pas comme échanges. Le filtre par type ne modifie pas ce regroupement.</p><div class="chart-box"><canvas id="chartSessionRallies"></canvas></div></div>
+      <div class="card chart-wide">
+        <h2>Chronologie des coups par type et vitesse (km/h)</h2>
+        <p class="chart-note">Glissez sur le graphique pour zoomer sur une zone, ou utilisez la molette. Après zoom, utilisez la barre en dessous pour vous déplacer horizontalement.</p>
+        <div class="chart-box timeline-chart"><canvas id="chartSessionTimeline"></canvas></div>
+        <div class="timeline-scroll-controls">
+          <label for="timelineScrollbar">Défilement</label>
+          <input id="timelineScrollbar" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Déplacer la chronologie après zoom" />
+          <span id="timelineScrollStatus" class="timeline-scroll-status">Sélectionnez une séance pour afficher la chronologie.</span>
+          <button id="resetTimelineZoomBtn" type="button">Réinitialiser le zoom</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<main id="partnerComparisonPanel" role="tabpanel" aria-labelledby="partnerComparisonTab" hidden>
+  <section class="card">
+    <h2>Comparaison par partenaire</h2>
+    <p class="chart-note">Les séances sans partenaire renseigné sont exclues. Les vitesses et le nombre de coups sont moyennés par séance pour comparer des séances de durées différentes. Le nombre de séances indique la taille de l’échantillon.</p>
+    <p id="partnerComparisonEmpty">Chargement des statistiques partenaires...</p>
+    <div id="partnerComparisonCharts" class="charts" hidden>
+      <div class="card chart-wide"><h2>Vitesses min., moyenne et max. par séance (km/h)</h2><div class="chart-box"><canvas id="chartPartnerSpeed"></canvas></div></div>
+      <div class="partner-comparison-type-row">
+        <p class="chart-note">Les coups sont moyennés par séance. Pour les types, chaque séance est exprimée en pourcentage de ses coups classés, puis moyennée par partenaire : les séances longues ne pèsent donc pas davantage.</p>
+        <div class="card"><h2>Coups moyens par séance</h2><div class="chart-box"><canvas id="chartPartnerShots"></canvas></div></div>
+        <div class="card"><h2>Types de coups par partenaire</h2><div class="chart-box"><p id="partnerTypesEmpty" class="chart-note" hidden></p><canvas id="chartPartnerTypes"></canvas></div></div>
+      </div>
+      <div class="partner-comparison-pair">
+        <p class="chart-note">Coup droit et revers sont exprimés en pourcentage des coups avec main renseignée pour chaque séance, puis moyennés par partenaire. Les séances longues ne pèsent donc pas davantage.</p>
+        <div class="card"><h2>Séances renseignées par partenaire</h2><div class="chart-box"><canvas id="chartPartnerSessions"></canvas></div></div>
+        <div class="card"><h2>Coup droit vs revers par partenaire</h2><div class="chart-box"><p id="partnerHandsEmpty" class="chart-note" hidden></p><canvas id="chartPartnerHands"></canvas></div></div>
+      </div>
+      <div class="card chart-wide">
+        <h2>Force vs vitesse — répartition par partenaire</h2>
+        <p class="chart-note">Chaque panneau montre un partenaire, avec les mêmes tranches de vitesse (axe horizontal) et de force brute (axe vertical). La couleur indique le pourcentage des coups de ce partenaire dans la case, sur une échelle commune : les profils sont comparables même si le nombre de coups diffère. Survolez une case pour voir son effectif et son pourcentage. Seuls les coups avec force et vitesse renseignées sont inclus; la force est une valeur brute du capteur, sans unité physique confirmée.</p>
+        <p id="partnerForceSpeedEmpty" class="chart-note" hidden></p>
+        <div id="partnerForceSpeedHeatmaps" class="partner-heatmaps"></div>
+        <div id="partnerForceSpeedLegend" class="heatmap-legend" hidden><span>Part des coups dans la case</span><span id="partnerForceSpeedMin">0 %</span><span class="heatmap-gradient" aria-hidden="true"></span><span id="partnerForceSpeedMax"></span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<main id="partnerEvolutionPanel" role="tabpanel" aria-labelledby="partnerEvolutionTab" hidden>
+  <section class="card">
+    <h2>Comparaison des séances par adversaire</h2>
+    <p class="chart-note">Chaque barre représente la médiane des séances pour le libellé du partenaire (par exemple « cours collectif », « Emmanuelle » ou « Luc »). Survolez une barre pour voir aussi la moyenne, les valeurs min/max et le nombre de séances. Les dates ne sont pas utilisées comme axe. Un échange est provisoirement un groupe d’au moins deux coups consécutifs selon les seuils indiqués dans l’analyse de séance ; les coups isolés sont exclus.</p>
+    <p id="partnerEvolutionEmpty">Chargement des statistiques...</p>
+    <div id="partnerEvolutionCharts" class="charts" hidden>
+      <div class="card"><h2>Vitesse moyenne par séance (km/h)</h2><div class="chart-box"><canvas id="chartPartnerEvolutionSpeed"></canvas></div></div>
+      <div class="card"><h2>Coups par heure</h2><p class="chart-note">Calculés sur la durée entre le premier et le dernier coup détecté.</p><p id="partnerEvolutionRateEmpty" class="chart-note" hidden>Aucune séance n’a de durée mesurable entre son premier et son dernier coup.</p><div class="chart-box"><canvas id="chartPartnerEvolutionRate"></canvas></div></div>
+      <div class="card"><h2>Échanges par séance</h2><div class="chart-box"><canvas id="chartPartnerEvolutionExchanges"></canvas></div></div>
+      <div class="card"><h2>Coups moyens par échange</h2><p id="partnerEvolutionExchangeLengthEmpty" class="chart-note" hidden>Aucune séance ne contient d’échange de plusieurs coups.</p><div class="chart-box"><canvas id="chartPartnerEvolutionExchangeLength"></canvas></div></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="partnerDialog" class="partner-dialog" aria-labelledby="partnerDialogTitle">
+  <form id="partnerForm">
+    <h2 id="partnerDialogTitle">Modifier le partenaire</h2>
+    <div class="partner-fields">
+      <label for="partnerDialogSessionSelect">Séance
+        <select id="partnerDialogSessionSelect">
+          <option value="">Choisir une séance</option>
+        </select>
+      </label>
+    </div>
+    <p id="partnerPrompt">Choisissez une séance pour modifier son partenaire.</p>
+    <div class="partner-fields">
+      <label for="partnerNameInput">Nom du partenaire
+        <input id="partnerNameInput" type="text" maxlength="100" disabled />
+      </label>
+    </div>
+    <p id="partnerStatus" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="closePartnerDialogBtn" type="button">Annuler</button>
+      <button id="savePartnerBtn" class="primary" type="submit" disabled>Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* ================= Configuration ================= */
+const SHEET_ID = "10qu36EgUFDuA5je-NSpqiEe8na9XTAWwWMcB4HCwVzI";
+const WEBHOOK_URL = "https://n8n.n8n-sbf-avocats.fr/webhook/coollang-sync";
+const SEANCES_WEBHOOK_URL = "https://n8n.n8n-sbf-avocats.fr/webhook/coollang-seances";
+const URL_COUPS = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=coups`;
+const URL_REGLAGES = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=reglages`;
+const URL_SEANCES = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=seances`;
+
+const SVC = "00000001-0000-1000-8000-00805f9b34fb";
+const CHR_W = "00000002-0000-1000-8000-00805f9b34fb";
+const CHR_N = "00000003-0000-1000-8000-00805f9b34fb";
+const CLOCK_UNSET = 0x6b080000;     // horloge non réglée
+const RALLY_GAP_SECONDS = 4.5;
+const VOLLEY_GAP_SECONDS = 2.5;
+const VOLLEY_TYPE_CODE = 2;
+
+/* ================= Synchronisation BLE ================= */
+const u16 = (a, b) => a * 256 + b;
+function cmd(...p) {
+  const t = [0xA8, ...p];
+  while (t.length < 19) t.push(0);
+  t.push(t.reduce((s, x) => s + x, 0) & 0xFF);
+  return new Uint8Array(t);
+}
+function frameOk(f) {
+  if (f.length !== 20 || f[0] !== 0xA8) return false;
+  let s = 0; for (let i = 0; i < 19; i++) s += f[i];
+  return (s & 0xFF) === f[19];
+}
+const hex = f => [...f].map(x => x.toString(16).padStart(2, "0")).join("");
+
+function decodeShot(f, dayNum) {
+  const ts = ((f[11] << 24) | (f[12] << 16) | (f[13] << 8) | f[14]) >>> 0;
+  const type = f[3];
+  if (ts === 0xFFFFFFFF || ts === CLOCK_UNSET || ts < 1000000000) return null;
+  return {
+    id: `${ts}-${u16(f[17], f[18])}`,
+    ts,
+    type_code: type,
+    hand_code: f[16],
+    vitesse: u16(f[4], f[5]),
+    force: u16(f[6], f[7]),
+    angle: u16(f[8], f[9]),
+    sweet: f[10],
+    jour_capteur: dayNum
+  };
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+function utcDate(ts) { const d = new Date(ts * 1000); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; }
+function utcTime(ts, seconds = false) {
+  const d = new Date(ts * 1000);
+  const time = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  return seconds ? `${time}:${pad(d.getUTCSeconds())}` : time;
+}
+function utcDateTime(ts) { return `${utcDate(ts)} ${utcTime(ts, true)}`; }
+function assignSessions(shots) {
+  shots.sort((a, b) => a.ts - b.ts);
+  shots.forEach((s, i) => {
+    s.date = utcDateTime(s.ts);
+    s.session = utcDate(s.ts);
+    s.n = i + 1;
+  });
+  return shots;
+}
+
+function groupConsecutiveShots(shots) {
+  const ordered = shots.filter(s => Number.isFinite(s.ts)).sort((a, b) => a.ts - b.ts);
+  const groups = [];
+  ordered.forEach(shot => {
+    let group = groups[groups.length - 1];
+    const gap = group ? shot.ts - group.endTs : Infinity;
+    const isVolleyInterval = group && (group.lastTypeCode === VOLLEY_TYPE_CODE || shot.type_code === VOLLEY_TYPE_CODE);
+    const maxGap = isVolleyInterval ? VOLLEY_GAP_SECONDS : RALLY_GAP_SECONDS;
+    if (!group || gap > maxGap) {
+      group = { startTs: shot.ts, endTs: shot.ts, count: 0, lastTypeCode: shot.type_code };
+      groups.push(group);
+    }
+    group.endTs = shot.ts;
+    group.count++;
+    group.lastTypeCode = shot.type_code;
+  });
+  return groups;
+}
+
+async function readBattery(send, next, log) {
+  const batteryStatus = document.getElementById("batteryStatus");
+  batteryStatus.textContent = "Batterie : lecture en cours...";
+  try {
+    await send(cmd(0x22));
+  } catch (error) {
+    batteryStatus.textContent = "Batterie : lecture échouée";
+    throw error;
+  }
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let frame;
+    try {
+      frame = await next(5000);
+    } catch (error) {
+      if (!error || typeof error.message !== "string" || !error.message.startsWith("Timeout :")) throw error;
+      batteryStatus.textContent = "Batterie : aucune réponse";
+      log("Lecture batterie sans réponse.");
+      return;
+    }
+    if (frameOk(frame) && frame[1] === 0x22) {
+      batteryStatus.textContent = `Batterie : ${frame[2]} (valeur brute)`;
+      log(`Batterie reçue : ${frame[2]} (valeur brute).`);
+      return;
+    }
+  }
+
+  batteryStatus.textContent = "Batterie : réponse non reçue";
+  log("Aucune réponse batterie valide.");
+}
+
+async function connectSensor(log) {
+  log("Sélectionnez le capteur KS-TNS2 (secouez-le pour le réveiller)...");
+  const dev = await navigator.bluetooth.requestDevice({
+    filters: [{ namePrefix: "KS-TNS2" }, { services: [SVC] }],
+    optionalServices: [SVC]
+  });
+  log("Connexion à " + (dev.name || "capteur") + "...");
+  const server = await dev.gatt.connect();
+  try {
+    const svc = await server.getPrimaryService(SVC);
+    const w = await svc.getCharacteristic(CHR_W);
+    const n = await svc.getCharacteristic(CHR_N);
+
+    const queue = []; let wake = null;
+    n.addEventListener("characteristicvaluechanged", e => {
+      queue.push(new Uint8Array(e.target.value.buffer.slice(0)));
+      if (wake) { wake(); wake = null; }
+    });
+    await n.startNotifications();
+
+    const next = async (timeout = 10000) => {
+      if (!queue.length) {
+        await new Promise((res, rej) => {
+          const t = setTimeout(() => { wake = null; rej(new Error("Timeout : plus de réponse du capteur")); }, timeout);
+          wake = () => { clearTimeout(t); res(); };
+        });
+      }
+      return queue.shift();
+    };
+    const send = d => (w.writeValueWithResponse ? w.writeValueWithResponse(d) : w.writeValue(d));
+    return { server, send, next };
+  } catch (error) {
+    try { server.disconnect(); } finally { throw error; }
+  }
+}
+
+async function readBatteryOnly() {
+  const log = m => { document.getElementById("syncLog").textContent += m + "\n"; };
+  const batteryBtn = document.getElementById("batteryBtn");
+  const syncBtn = document.getElementById("syncBtn");
+  const batteryStatus = document.getElementById("batteryStatus");
+  document.getElementById("syncLog").textContent = "";
+  batteryStatus.textContent = "Batterie : non lue";
+  if (!navigator.bluetooth) {
+    batteryStatus.textContent = "Batterie : Bluetooth indisponible";
+    log("Web Bluetooth indisponible : utilisez Chrome (Windows ou Android) en https ou localhost.");
+    return;
+  }
+  batteryBtn.disabled = true;
+  syncBtn.disabled = true;
+  let server;
+  try {
+    const connection = await connectSensor(log);
+    server = connection.server;
+    await readBattery(connection.send, connection.next, log);
+  } catch (error) {
+    log("Erreur : " + (error.message || error));
+  } finally {
+    try { server && server.disconnect(); } catch (_) {}
+    batteryBtn.disabled = false;
+    syncBtn.disabled = false;
+  }
+}
+
+async function syncSensor() {
+  const log = m => { document.getElementById("syncLog").textContent += m + "\n"; };
+  const btn = document.getElementById("syncBtn");
+  const batteryBtn = document.getElementById("batteryBtn");
+  const batteryStatus = document.getElementById("batteryStatus");
+  document.getElementById("syncLog").textContent = "";
+  batteryStatus.textContent = "Batterie : non lue";
+  if (!navigator.bluetooth) {
+    batteryStatus.textContent = "Batterie : Bluetooth indisponible";
+    log("Web Bluetooth indisponible : utilisez Chrome (Windows ou Android) en https ou localhost.");
+    return;
+  }
+  btn.disabled = true;
+  batteryBtn.disabled = true;
+  let server;
+  try {
+    const connection = await connectSensor(log);
+    server = connection.server;
+    const { send, next } = connection;
+    async function* lire(type, fin) {
+      while (true) {
+        const f = await next();
+        if (frameOk(f) && f[1] === type) { yield f; if (f[2] === fin) return; }
+      }
+    }
+
+    // Batterie (0x22), sur la connexion Bluetooth déjà ouverte.
+    await readBattery(send, next, log);
+
+    // 1) Résumé par jour (0x23)
+    const days = [];
+    await send(cmd(0x23));
+    for await (const f of lire(0x23, 3)) {
+      if (f[2] === 1 && u16(f[3], f[4]) > 0 && u16(f[7], f[8]) > 0) {
+        days.push([f[3], f[4]]);
+        log(`Jour ${u16(f[3], f[4])} : ${u16(f[7], f[8])} coups`);
+      }
+    }
+    // 2) Détails de chaque jour (0x25)
+    const shots = []; const seen = new Set();
+    for (const [h, l] of days) {
+      await send(cmd(0x25, h, l, 0, 0));
+      for await (const f of lire(0x25, 2)) {
+        if (f[2] !== 1) continue;
+        const s = decodeShot(f, u16(h, l));
+        if (s && !seen.has(s.id)) { seen.add(s.id); shots.push(s); }
+      }
+      log(`Jour ${u16(h, l)} lu`);
+    }
+    assignSessions(shots);
+    log(`${shots.length} coups valides décodés. Envoi vers n8n...`);
+
+    // 3) Envoi à n8n
+    const res = await fetch(WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ coups: shots })
+    });
+    if (!res.ok) throw new Error("n8n a répondu HTTP " + res.status);
+    const out = await res.json().catch(() => ({}));
+    log(`Synchronisation terminée (${out.synced ?? shots.length} coups envoyés).`);
+    await loadData();
+  } catch (e) {
+    log("Erreur : " + (e.message || e));
+  } finally {
+    try { server && server.disconnect(); } catch (_) {}
+    btn.disabled = false;
+    batteryBtn.disabled = false;
+  }
+}
+
+/* ================= Tableau de bord ================= */
+const DEFAULT_TYPES = { 0: "Service", 1: "Type 1", 2: "Volée", 3: "Slice", 4: "Lift", 5: "Plat" };
+const DEFAULT_HANDS = { 1: "Coup droit", 0: "Revers" };
+let allShots = [], typeLabels = { ...DEFAULT_TYPES }, handLabels = { ...DEFAULT_HANDS }, charts = {};
+let sessionMetadata = new Map(), sessionMetadataLoadError = "", partnerFormSession = "ALL";
+
+const toNum = v => (v === null || v === undefined || v === "") ? NaN : Number(String(v).replace(",", ".").trim());
+async function fetchCSV(url) {
+  const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return Papa.parse(await r.text(), { header: true, skipEmptyLines: true }).data;
+}
+function parseReglages(rows) {
+  typeLabels = { ...DEFAULT_TYPES }; handLabels = { ...DEFAULT_HANDS };
+  for (const r of rows) {
+    const cle = String(r.cle || "").trim().toLowerCase(), code = String(r.code ?? "").trim(), lib = String(r.libelle || "").trim();
+    if (!cle || code === "" || !lib) continue;
+    if (cle.includes("type")) typeLabels[code] = lib;
+    if (cle.includes("hand") || cle.includes("main")) handLabels[code] = lib;
+  }
+}
+function parseCoups(rows) {
+  return rows.map(r => {
+    const ts = toNum(r.ts);
+    const date = Number.isFinite(ts) ? utcDateTime(ts) : "Inconnue";
+    const session = Number.isFinite(ts) ? utcDate(ts) : "Inconnue";
+    return { ts, date, session,
+      type_code: toNum(r.type_code), hand_code: toNum(r.hand_code),
+      vitesse: toNum(r.vitesse), force: toNum(r.force), angle: toNum(r.angle), sweet: toNum(r.sweet) };
+  }).filter(s => s.ts !== 4294967295 && Number.isFinite(s.vitesse));
+}
+function parseSessionMetadata(rows) {
+  const metadata = new Map();
+  rows.forEach(row => {
+    const session = String(row.session || "").trim();
+    if (!session) return;
+    metadata.set(session, String(row.partenaire || "").trim());
+  });
+  return metadata;
+}
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+function summarize(shots) {
+  const map = new Map();
+  shots.forEach(s => { if (!map.has(s.session)) map.set(s.session, []); map.get(s.session).push(s); });
+  return [...map].map(([session, arr]) => ({
+    session, minTs: Math.min(...arr.map(x => Number.isFinite(x.ts) ? x.ts : Infinity)),
+    count: arr.length, avgSpeed: avg(arr.map(x => x.vitesse)), maxSpeed: Math.max(...arr.map(x => x.vitesse)),
+    avgForce: avg(arr.filter(x => Number.isFinite(x.force)).map(x => x.force)),
+    sweetPct: arr.filter(x => x.sweet === 1).length / arr.length * 100
+  })).sort((a, b) => b.minTs - a.minTs);
+}
+function summarizePartnerComparisons(shots) {
+  const shotsBySession = new Map();
+  shots.forEach(shot => {
+    if (!Number.isFinite(shot.vitesse)) return;
+    if (!shotsBySession.has(shot.session)) shotsBySession.set(shot.session, []);
+    shotsBySession.get(shot.session).push(shot);
+  });
+
+  const partners = new Map();
+  shotsBySession.forEach((sessionShots, session) => {
+    const name = String(sessionMetadata.get(session) || "").trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    if (!partners.has(key)) {
+      partners.set(key, { name, sessions: 0, shots: 0, minSpeedTotal: 0, avgSpeedTotal: 0, maxSpeedTotal: 0 });
+    }
+    const partner = partners.get(key);
+    const speeds = sessionShots.map(shot => shot.vitesse);
+    partner.sessions++;
+    partner.shots += speeds.length;
+    partner.minSpeedTotal += Math.min(...speeds);
+    partner.avgSpeedTotal += avg(speeds);
+    partner.maxSpeedTotal += Math.max(...speeds);
+  });
+
+  return [...partners.values()].map(partner => ({
+    name: partner.name,
+    sessions: partner.sessions,
+    avgShots: partner.shots / partner.sessions,
+    avgMinSpeed: partner.minSpeedTotal / partner.sessions,
+    avgSpeed: partner.avgSpeedTotal / partner.sessions,
+    avgMaxSpeed: partner.maxSpeedTotal / partner.sessions
+  })).sort((a, b) => a.name.localeCompare(b.name));
+}
+function summarizePartnerSessionTrends(shots) {
+  const shotsBySession = new Map();
+  shots.forEach(shot => {
+    if (!Number.isFinite(shot.ts) || !Number.isFinite(shot.vitesse)) return;
+    if (!shotsBySession.has(shot.session)) shotsBySession.set(shot.session, []);
+    shotsBySession.get(shot.session).push(shot);
+  });
+
+  const summaries = [];
+  shotsBySession.forEach((sessionShots, session) => {
+    const name = String(sessionMetadata.get(session) || "").trim();
+    if (!name) return;
+    const timestamps = sessionShots.map(shot => shot.ts);
+    const firstTs = Math.min(...timestamps);
+    const lastTs = Math.max(...timestamps);
+    const durationHours = (lastTs - firstTs) / 3600;
+    const exchanges = groupConsecutiveShots(sessionShots).filter(group => group.count >= 2);
+    summaries.push({
+      name,
+      session,
+      minTs: firstTs,
+      avgSpeed: avg(sessionShots.map(shot => shot.vitesse)),
+      shotsPerHour: durationHours > 0 ? sessionShots.length / durationHours : null,
+      exchangeCount: exchanges.length,
+      avgShotsPerExchange: exchanges.length ? avg(exchanges.map(group => group.count)) : null
+    });
+  });
+  return summaries.sort((a, b) => a.minTs - b.minTs);
+}
+function summarizePartnerCategoryMix(shots, categoryField) {
+  const partners = new Map();
+  shots.forEach(shot => {
+    const categoryCode = shot[categoryField];
+    if (!Number.isFinite(categoryCode)) return;
+    const name = String(sessionMetadata.get(shot.session) || "").trim();
+    if (!name) return;
+    const partnerKey = name.toLowerCase();
+    if (!partners.has(partnerKey)) partners.set(partnerKey, { name, sessions: new Map() });
+    const sessions = partners.get(partnerKey).sessions;
+    if (!sessions.has(shot.session)) sessions.set(shot.session, new Map());
+    const categories = sessions.get(shot.session);
+    const code = String(categoryCode);
+    categories.set(code, (categories.get(code) || 0) + 1);
+  });
+
+  const categoryCodes = [...new Set([...partners.values()].flatMap(partner =>
+    [...partner.sessions.values()].flatMap(categories => [...categories.keys()])
+  ))].sort((a, b) => Number(a) - Number(b));
+  return [...partners.values()].map(partner => {
+    const categoryShares = new Map(categoryCodes.map(code => [code, 0]));
+    partner.sessions.forEach(categories => {
+      const sessionTotal = [...categories.values()].reduce((total, count) => total + count, 0);
+      categories.forEach((count, code) => categoryShares.set(code, categoryShares.get(code) + count / sessionTotal * 100));
+    });
+    categoryShares.forEach((share, code) => categoryShares.set(code, share / partner.sessions.size));
+    return { name: partner.name, sessions: partner.sessions.size, categoryShares };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+function summarizePartnerForceSpeed(shots) {
+  const partners = new Map();
+  shots.forEach(shot => {
+    if (!Number.isFinite(shot.vitesse) || !Number.isFinite(shot.force)) return;
+    const name = String(sessionMetadata.get(shot.session) || "").trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    if (!partners.has(key)) partners.set(key, { name, count: 0, cells: new Map() });
+    const partner = partners.get(key);
+    partner.count++;
+    const speedLower = Math.floor(shot.vitesse / 10) * 10;
+    const forceLower = shot.forceBinLower;
+    const cellKey = `${speedLower}:${forceLower}`;
+    partner.cells.set(cellKey, (partner.cells.get(cellKey) || 0) + 1);
+  });
+  return [...partners.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+function renderPartnerForceSpeedHeatmaps() {
+  const container = document.getElementById("partnerForceSpeedHeatmaps");
+  const emptyMessage = document.getElementById("partnerForceSpeedEmpty");
+  const legend = document.getElementById("partnerForceSpeedLegend");
+  const validShots = allShots.filter(shot =>
+    Number.isFinite(shot.vitesse) && Number.isFinite(shot.force) &&
+    String(sessionMetadata.get(shot.session) || "").trim()
+  );
+  container.replaceChildren();
+  if (!validShots.length) {
+    emptyMessage.hidden = false;
+    emptyMessage.textContent = "Aucun coup avec force et vitesse renseignées pour les partenaires attribués.";
+    legend.hidden = true;
+    return;
+  }
+
+  emptyMessage.hidden = true;
+  legend.hidden = false;
+  const minSpeed = Math.min(...validShots.map(shot => shot.vitesse));
+  const maxSpeed = Math.max(...validShots.map(shot => shot.vitesse));
+  const speedStart = Math.floor(minSpeed / 10) * 10;
+  const speedEnd = Math.floor(maxSpeed / 10) * 10;
+  const minForce = Math.min(...validShots.map(shot => shot.force));
+  const maxForce = Math.max(...validShots.map(shot => shot.force));
+  const forceBinWidth = Math.max(1, Math.ceil((maxForce - minForce + 1) / 10));
+  const forceStart = Math.floor(minForce / forceBinWidth) * forceBinWidth;
+  const forceEnd = forceStart + Math.floor((maxForce - forceStart) / forceBinWidth) * forceBinWidth;
+  const speedBins = [];
+  for (let speedLower = speedStart; speedLower <= speedEnd; speedLower += 10) speedBins.push(speedLower);
+  const forceBins = [];
+  for (let forceLower = forceStart; forceLower <= forceEnd; forceLower += forceBinWidth) forceBins.push(forceLower);
+  const shotsWithBins = validShots.map(shot => ({
+    ...shot,
+    forceBinLower: forceStart + Math.floor((shot.force - forceStart) / forceBinWidth) * forceBinWidth
+  }));
+  const partners = summarizePartnerForceSpeed(shotsWithBins);
+  const maxShare = Math.max(0, ...partners.flatMap(partner =>
+    [...partner.cells.values()].map(count => count / partner.count * 100)
+  ));
+  document.getElementById("partnerForceSpeedMax").textContent = `${maxShare.toFixed(1)} %`;
+
+  partners.forEach(partner => {
+    const panel = document.createElement("section");
+    panel.className = "partner-heatmap";
+    const heading = document.createElement("h3");
+    heading.textContent = partner.name;
+    const meta = document.createElement("div");
+    meta.className = "partner-heatmap-meta";
+    meta.textContent = `${partner.count} coup(s) avec force et vitesse`;
+    const speedAxisTitle = document.createElement("div");
+    speedAxisTitle.className = "heatmap-axis-title";
+    speedAxisTitle.textContent = "Vitesse (km/h) →";
+    const scroll = document.createElement("div");
+    scroll.className = "heatmap-scroll";
+    const grid = document.createElement("div");
+    grid.className = "heatmap-grid";
+    grid.style.gridTemplateColumns = `76px repeat(${speedBins.length}, 34px)`;
+
+    const corner = document.createElement("div");
+    corner.className = "heatmap-axis";
+    corner.textContent = "Force brute ↓";
+    grid.appendChild(corner);
+    speedBins.forEach(speedLower => {
+      const axisCell = document.createElement("div");
+      axisCell.className = "heatmap-axis";
+      axisCell.textContent = `${speedLower}–${speedLower + 9}`;
+      axisCell.title = `${speedLower} à ${speedLower + 9} km/h`;
+      grid.appendChild(axisCell);
+    });
+
+    [...forceBins].reverse().forEach(forceLower => {
+      const forceLabel = document.createElement("div");
+      forceLabel.className = "heatmap-axis";
+      forceLabel.textContent = `${forceLower}–${forceLower + forceBinWidth - 1}`;
+      forceLabel.title = `Force brute de ${forceLower} à ${forceLower + forceBinWidth - 1}`;
+      grid.appendChild(forceLabel);
+      speedBins.forEach(speedLower => {
+        const count = partner.cells.get(`${speedLower}:${forceLower}`) || 0;
+        const share = count / partner.count * 100;
+        const cell = document.createElement("div");
+        cell.className = count ? "heatmap-cell" : "heatmap-cell empty";
+        cell.textContent = count && share >= 5 ? `${Math.round(share)}%` : "";
+        cell.title = `${speedLower}–${speedLower + 9} km/h, force ${forceLower}–${forceLower + forceBinWidth - 1} : ${count} coup(s), ${share.toFixed(1)} %`;
+        cell.setAttribute("aria-label", cell.title);
+        if (count) {
+          const intensity = maxShare ? share / maxShare : 0;
+          cell.style.backgroundColor = `hsl(${Math.round(220 * (1 - intensity))}, 75%, ${Math.round(92 - 45 * intensity)}%)`;
+          if (intensity > 0.55) cell.style.color = "#fff";
+        }
+        grid.appendChild(cell);
+      });
+    });
+
+    scroll.appendChild(grid);
+    panel.append(heading, meta, speedAxisTitle, scroll);
+    container.appendChild(panel);
+  });
+}
+function themeColor(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+function chartColor(color, opacity = 0.92) {
+  const match = /^#([\da-f]{6})$/i.exec(color);
+  if (!match) throw new Error(`Couleur de graphique invalide : ${color}`);
+  const hex = match[1];
+  const channels = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return `rgba(${channels.join(", ")}, ${opacity})`;
+}
+function chartPalette() {
+  return Array.from({ length: 6 }, (_, i) => chartColor(themeColor(`--chart-${i + 1}`)));
+}
+function shotTypeColor(code, palette = chartPalette()) {
+  const index = Number(code);
+  return Number.isInteger(index) && index >= 0 && index < palette.length
+    ? palette[index]
+    : chartColor(themeColor("--muted"));
+}
+function speedDistributionColor(speed) {
+  if (speed >= 120) return "hsl(270, 75%, 35%)";
+  if (speed >= 100) {
+    const progress = (speed - 100) / 20;
+    return `hsl(${Math.round(360 - progress * 90)}, 80%, ${Math.round(48 - progress * 13)}%)`;
+  }
+  const progress = Math.max(0, speed / 100);
+  return `hsl(${Math.round(120 * (1 - progress))}, 75%, 48%)`;
+}
+function chartAxis() {
+  return { ticks: { color: themeColor("--muted") }, grid: { color: themeColor("--border") } };
+}
+function chartOptions(yTitle) {
+  const axis = chartAxis();
+  const y = yTitle ? { ...axis, title: { display: true, text: yTitle, color: themeColor("--muted") } } : axis;
+  return { responsive: true, maintainAspectRatio: false, scales: { x: axis, y },
+    plugins: { legend: { labels: { color: themeColor("--text") } } } };
+}
+function mk(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+function syncTimelineScrollbar(chart = charts.chartSessionTimeline) {
+  const scrollbar = document.getElementById("timelineScrollbar");
+  const status = document.getElementById("timelineScrollStatus");
+  if (!chart) {
+    scrollbar.min = "0";
+    scrollbar.max = "0";
+    scrollbar.value = "0";
+    scrollbar.disabled = true;
+    status.textContent = "Sélectionnez une séance pour afficher la chronologie.";
+    return;
+  }
+  const total = chart.data.labels.length;
+  const scale = chart.scales.x;
+  const first = Number.isFinite(scale.min) ? Math.max(0, Math.floor(scale.min)) : 0;
+  const last = Number.isFinite(scale.max) ? Math.min(total - 1, Math.ceil(scale.max)) : total - 1;
+  const visibleCount = Math.max(1, last - first + 1);
+  const maxStart = Math.max(0, total - visibleCount);
+  scrollbar.min = "0";
+  scrollbar.max = String(maxStart);
+  scrollbar.value = String(Math.min(maxStart, first));
+  scrollbar.disabled = maxStart === 0;
+  status.textContent = maxStart
+    ? `Coups ${first + 1}–${last + 1} sur ${total}`
+    : `Vue complète — ${total} coups`;
+}
+
+function renderShots(f) {
+  const rows = [...f].sort((a, b) => b.ts - a.ts);
+  shotsBody.innerHTML = rows.map(s => {
+    const dt = Number.isFinite(s.ts) ? utcDateTime(s.ts) : s.date;
+    return `<tr><td>${dt}</td><td>${typeLabels[s.type_code] || "Type " + s.type_code}</td><td>${handLabels[s.hand_code] || (s.hand_code === 1 ? "Coup droit" : s.hand_code === 0 ? "Revers" : "?")}</td><td>${s.vitesse}</td><td>${Number.isFinite(s.force) ? s.force : ""}</td><td>${Number.isFinite(s.angle) ? s.angle : ""}</td><td>${s.sweet === 1 ? "oui" : "non"}</td></tr>`;
+  }).join("");
+}
+function render(sel) {
+  const f = sel === "ALL" ? allShots : allShots.filter(s => s.session === sel);
+  renderSessionAnalysis(sel, f);
+  renderShots(f);
+  const n = f.length;
+  const fh = f.filter(x => x.hand_code === 1).length, bh = f.filter(x => x.hand_code === 0).length;
+  const fhp = fh + bh ? Math.round(fh / (fh + bh) * 100) : 0;
+  kpiTotal.textContent = n;
+  kpiSpeedAvg.textContent = avg(f.map(x => x.vitesse)).toFixed(1);
+  kpiSpeedMax.textContent = n ? Math.max(...f.map(x => x.vitesse)).toFixed(1) : "-";
+  kpiForceAvg.textContent = avg(f.filter(x => Number.isFinite(x.force)).map(x => x.force)).toFixed(1);
+  kpiSweet.textContent = (n ? f.filter(x => x.sweet === 1).length / n * 100 : 0).toFixed(0) + " %";
+  kpiHand.textContent = `${fhp}% / ${100 - fhp}%`;
+
+  const counts = new Map();
+  f.forEach(s => {
+    const code = String(s.type_code);
+    counts.set(code, (counts.get(code) || 0) + 1);
+  });
+  const typeCodes = [...counts.keys()].sort((a, b) => Number(a) - Number(b));
+  const keys = typeCodes.map(code => typeLabels[code] || `Type ${code}`);
+  const palette = chartPalette();
+  const typeOptions = chartOptions("Nombre de coups");
+  typeOptions.indexAxis = "y";
+  typeOptions.scales.x.beginAtZero = true;
+  typeOptions.scales.x.ticks.precision = 0;
+  typeOptions.plugins.legend.display = false;
+  mk("chartTypes", { type: "bar", data: { labels: keys, datasets: [
+    { label: "Nombre de coups", data: typeCodes.map(code => counts.get(code)), backgroundColor: typeCodes.map(code => shotTypeColor(code, palette)) }
+  ] }, options: typeOptions });
+  const handTypeCodes = typeCodes.filter(code => Number(code) !== 0);
+  const handTypeLabels = handTypeCodes.map(code => typeLabels[code] || `Type ${code}`);
+  mk("chartHandType", { type: "bar", data: { labels: handTypeLabels, datasets: [
+    { label: handLabels[1] || "Coup droit", data: handTypeCodes.map(code => f.filter(s => String(s.type_code) === code && s.hand_code === 1).length), backgroundColor: palette[0] },
+    { label: handLabels[0] || "Revers", data: handTypeCodes.map(code => f.filter(s => String(s.type_code) === code && s.hand_code === 0).length), backgroundColor: palette[4] }] }, options: chartOptions() });
+  const sm = summarize(allShots).reverse();
+  mk("chartTrend", { type: "line", data: { labels: sm.map(s => s.session), datasets: [
+    { label: "Vitesse moy. (km/h)", data: sm.map(s => +s.avgSpeed.toFixed(1)), borderColor: palette[0], tension: .25 },
+    { label: "Vitesse max (km/h)", data: sm.map(s => +s.maxSpeed.toFixed(1)), borderColor: palette[1], tension: .25 }] }, options: chartOptions("Vitesse (km/h)") });
+  const speedBinWidth = 5;
+  const b = {}; f.forEach(s => {
+    const lower = Math.floor(s.vitesse / speedBinWidth) * speedBinWidth;
+    b[`${lower}-${lower + speedBinWidth - 1}`] = (b[`${lower}-${lower + speedBinWidth - 1}`] || 0) + 1;
+  });
+  const bk = Object.keys(b).sort((x, y) => parseInt(x) - parseInt(y));
+  const speedDistOptions = chartOptions("Nombre de coups");
+  speedDistOptions.scales.x.ticks.maxRotation = 60;
+  speedDistOptions.scales.x.ticks.minRotation = 45;
+  mk("chartSpeedDist", { type: "bar", data: { labels: bk.map(k => `${k} km/h`), datasets: [
+    { label: "Coups", data: bk.map(k => b[k]), backgroundColor: bk.map(bin => speedDistributionColor(parseInt(bin, 10))), barThickness: 6, maxBarThickness: 6 }
+  ] }, options: speedDistOptions });
+}
+function updateSessionTypeFilter(select, typeCodes) {
+  const previousValue = select.value || "ALL";
+  select.innerHTML = "";
+  const allOption = document.createElement("option");
+  allOption.value = "ALL";
+  allOption.textContent = "Tous les types";
+  select.appendChild(allOption);
+  typeCodes.forEach(code => {
+    const option = document.createElement("option");
+    option.value = String(code);
+    option.textContent = typeLabels[code] || `Type ${code}`;
+    select.appendChild(option);
+  });
+  const selected = typeCodes.some(code => String(code) === previousValue) ? previousValue : "ALL";
+  select.value = selected;
+  select.disabled = typeCodes.length === 0;
+  return selected;
+}
+function renderSessionAnalysis(sel, shots) {
+  const message = document.getElementById("sessionAnalysisMessage");
+  const chartsBox = document.getElementById("sessionAnalysisCharts");
+  const typeFilter = document.getElementById("sessionTypeFilter");
+  const ids = ["chartSessionShots", "chartSessionSpeed", "chartSessionForce", "chartSessionTypes", "chartSessionTypeSpeed", "chartSessionTypeForce", "chartSessionAngleDistribution", "chartSessionForceSpeed", "chartSessionRallies", "chartSessionTimeline"];
+  const sessionShots = shots.filter(s => Number.isFinite(s.ts)).sort((a, b) => a.ts - b.ts);
+
+  if (sel === "ALL") {
+    updateSessionTypeFilter(typeFilter, []);
+    message.textContent = "Choisissez une séance dans le menu ou cliquez sur une séance du tableau pour afficher ses statistiques.";
+    chartsBox.hidden = true;
+    ids.forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } });
+    syncTimelineScrollbar(null);
+    return;
+  }
+  if (!sessionShots.length) {
+    updateSessionTypeFilter(typeFilter, []);
+    message.textContent = "Aucun coup horodaté n’est disponible pour cette séance.";
+    chartsBox.hidden = true;
+    ids.forEach(id => { if (charts[id]) { charts[id].destroy(); delete charts[id]; } });
+    syncTimelineScrollbar(null);
+    return;
+  }
+
+  const availableTypeCodes = [...new Set(sessionShots.map(s => s.type_code))].sort((a, b) => a - b);
+  const selectedType = updateSessionTypeFilter(typeFilter, availableTypeCodes);
+  const filteredShots = selectedType === "ALL"
+    ? sessionShots
+    : sessionShots.filter(s => String(s.type_code) === selectedType);
+  const selectedTypeLabel = selectedType === "ALL" ? "" : ` (${typeLabels[selectedType] || `Type ${selectedType}`})`;
+  message.textContent = `${sel} — ${filteredShots.length} coups analysés${selectedTypeLabel}.`;
+  chartsBox.hidden = false;
+  const palette = chartPalette();
+  const intervalSeconds = 5 * 60;
+  const firstTs = filteredShots[0].ts;
+  const bucketCount = Math.floor((filteredShots[filteredShots.length - 1].ts - firstTs) / intervalSeconds) + 1;
+  const buckets = Array.from({ length: bucketCount }, () => ({
+    count: 0, speedTotal: 0, speedCount: 0, forceTotal: 0, forceCount: 0, maxForce: -Infinity
+  }));
+  filteredShots.forEach(s => {
+    const bucket = buckets[Math.floor((s.ts - firstTs) / intervalSeconds)];
+    bucket.count++;
+    if (Number.isFinite(s.vitesse)) {
+      bucket.speedTotal += s.vitesse;
+      bucket.speedCount++;
+    }
+    if (Number.isFinite(s.force)) {
+      bucket.forceTotal += s.force;
+      bucket.forceCount++;
+      bucket.maxForce = Math.max(bucket.maxForce, s.force);
+    }
+  });
+  const labels = buckets.map((_, i) => {
+    return utcTime(firstTs + i * intervalSeconds);
+  });
+  const axis = chartAxis();
+  const timeAxis = { ...axis, ticks: { ...axis.ticks, maxRotation: 45, minRotation: 0 } };
+  mk("chartSessionShots", { type: "bar", data: { labels, datasets: [
+    { label: "Coups", data: buckets.map(b => b.count), backgroundColor: palette[0] }
+  ] }, options: { ...chartOptions(), scales: { x: timeAxis, y: { ...axis, beginAtZero: true, ticks: { ...axis.ticks, precision: 0 } } } } });
+  mk("chartSessionSpeed", { type: "line", data: { labels, datasets: [
+    { label: "Vitesse moyenne (km/h)", data: buckets.map(b => b.speedCount ? +(b.speedTotal / b.speedCount).toFixed(1) : null), borderColor: palette[1], backgroundColor: palette[1], tension: .25, spanGaps: false }
+  ] }, options: chartOptions("Vitesse (km/h)") });
+  mk("chartSessionForce", { type: "line", data: { labels, datasets: [
+    { label: "Force moyenne", data: buckets.map(b => b.forceCount ? +(b.forceTotal / b.forceCount).toFixed(1) : null), borderColor: palette[3], backgroundColor: palette[3], tension: .25, spanGaps: false },
+    { label: "Force maximale", data: buckets.map(b => b.forceCount ? b.maxForce : null), borderColor: palette[4], backgroundColor: palette[4], borderDash: [5, 5], tension: .25, spanGaps: false }
+  ] }, options: chartOptions("Force brute (valeur capteur)") });
+  const typeStats = new Map();
+  filteredShots.forEach(s => {
+    const code = String(s.type_code);
+    const stats = typeStats.get(code) || {
+      count: 0, speedTotal: 0, minSpeed: Infinity, maxSpeed: -Infinity,
+      forceTotal: 0, forceCount: 0, maxForce: -Infinity
+    };
+    stats.count++;
+    stats.speedTotal += s.vitesse;
+    stats.minSpeed = Math.min(stats.minSpeed, s.vitesse);
+    stats.maxSpeed = Math.max(stats.maxSpeed, s.vitesse);
+    if (Number.isFinite(s.force)) {
+      stats.forceTotal += s.force;
+      stats.forceCount++;
+      stats.maxForce = Math.max(stats.maxForce, s.force);
+    }
+    typeStats.set(code, stats);
+  });
+  const typeCodesForSession = [...typeStats.keys()].sort((a, b) => Number(a) - Number(b));
+  const typeLabelsForSession = typeCodesForSession.map(code => typeLabels[code] || `Type ${code}`);
+  mk("chartSessionTypes", { type: "bar", data: { labels: typeLabelsForSession, datasets: [
+    { label: "Coups", data: typeCodesForSession.map(code => typeStats.get(code).count), backgroundColor: typeCodesForSession.map(code => shotTypeColor(code, palette)) }
+  ] }, options: chartOptions() });
+  mk("chartSessionTypeSpeed", { type: "bar", data: { labels: typeLabelsForSession, datasets: [
+    { label: "Moyenne (km/h)", data: typeCodesForSession.map(code => +(typeStats.get(code).speedTotal / typeStats.get(code).count).toFixed(1)), backgroundColor: palette[3] },
+    { label: "Maximale (km/h)", data: typeCodesForSession.map(code => +typeStats.get(code).maxSpeed.toFixed(1)), backgroundColor: palette[0] },
+    { label: "Minimale (km/h)", data: typeCodesForSession.map(code => +typeStats.get(code).minSpeed.toFixed(1)), backgroundColor: palette[4] }
+  ] }, options: chartOptions("Vitesse (km/h)") });
+  mk("chartSessionTypeForce", { type: "bar", data: { labels: typeLabelsForSession, datasets: [
+    { label: "Force moyenne", data: typeCodesForSession.map(code => {
+      const stats = typeStats.get(code);
+      return stats.forceCount ? +(stats.forceTotal / stats.forceCount).toFixed(1) : null;
+    }), backgroundColor: palette[3] },
+    { label: "Force maximale", data: typeCodesForSession.map(code => {
+      const stats = typeStats.get(code);
+      return stats.forceCount ? stats.maxForce : null;
+    }), backgroundColor: palette[4] }
+  ] }, options: chartOptions("Force brute (valeur capteur)") });
+  const forceSpeedShots = filteredShots.filter(s => Number.isFinite(s.force) && Number.isFinite(s.vitesse));
+  const forceValues = forceSpeedShots.map(s => s.force);
+  const minForce = forceValues.length ? Math.min(...forceValues) : 0;
+  const maxForce = forceValues.length ? Math.max(...forceValues) : minForce;
+  const forceBinWidth = Math.max(1, Math.ceil((maxForce - minForce) / 12));
+  const forceOrigin = Math.floor(minForce / forceBinWidth) * forceBinWidth;
+  const forceSpeedCells = new Map();
+  forceSpeedShots.forEach(s => {
+    const speedLower = Math.floor(s.vitesse / 5) * 5;
+    const forceLower = forceOrigin + Math.floor((s.force - forceOrigin) / forceBinWidth) * forceBinWidth;
+    const key = `${speedLower}:${forceLower}`;
+    const cell = forceSpeedCells.get(key) || { speedLower, forceLower, count: 0 };
+    cell.count++;
+    forceSpeedCells.set(key, cell);
+  });
+  const maxCellCount = Math.max(1, ...[...forceSpeedCells.values()].map(cell => cell.count));
+  const forceSpeedPoints = [...forceSpeedCells.values()].map(cell => {
+    const density = maxCellCount === 1 ? 0 : (cell.count - 1) / (maxCellCount - 1);
+    return {
+      x: cell.speedLower + 2.5,
+      y: cell.forceLower + forceBinWidth / 2,
+      r: Math.min(16, 3 + Math.sqrt(cell.count) * 2),
+      count: cell.count,
+      speedLower: cell.speedLower,
+      speedUpper: cell.speedLower + 4,
+      forceLower: cell.forceLower,
+      forceUpper: cell.forceLower + forceBinWidth - 1,
+      color: `hsl(${Math.round(120 * (1 - density))}, 75%, 48%)`
+    };
+  });
+  const forceSpeedAxis = chartAxis();
+  const forceSpeedOptions = chartOptions();
+  forceSpeedOptions.scales = {
+    x: {
+      ...forceSpeedAxis,
+      type: "linear",
+      beginAtZero: true,
+      title: { display: true, text: "Vitesse (km/h)", color: themeColor("--muted") }
+    },
+    y: {
+      ...forceSpeedAxis,
+      type: "linear",
+      beginAtZero: true,
+      title: { display: true, text: "Force brute (valeur capteur)", color: themeColor("--muted") }
+    }
+  };
+  forceSpeedOptions.plugins.tooltip = {
+    callbacks: {
+      title: items => {
+        const point = items[0] && items[0].raw;
+        return point ? `${point.count} coup(s) dans cette zone` : "";
+      },
+      label: context => {
+        const point = context.raw;
+        return [
+          `Vitesse : ${point.speedLower}-${point.speedUpper} km/h`,
+          `Force brute : ${point.forceLower}-${point.forceUpper}`,
+          `${point.count} coup(s)`
+        ];
+      }
+    }
+  };
+  mk("chartSessionForceSpeed", { type: "bubble", data: { datasets: [{
+    label: "Densité des coups",
+    data: forceSpeedPoints,
+    backgroundColor: forceSpeedPoints.map(point => point.color),
+    borderColor: forceSpeedPoints.map(point => point.color),
+    borderWidth: 1
+  }] }, options: forceSpeedOptions });
+  const angleSamples = filteredShots.filter(s => Number.isFinite(s.angle));
+  const minAngle = angleSamples.length ? Math.min(...angleSamples.map(s => s.angle)) : 0;
+  const maxAngle = angleSamples.length ? Math.max(...angleSamples.map(s => s.angle)) : minAngle;
+  const angleBinWidth = Math.max(1, Math.ceil((maxAngle - minAngle + 1) / 24));
+  const angleOrigin = Math.floor(minAngle / angleBinWidth) * angleBinWidth;
+  const angleFrequencies = new Map();
+  const angleTotals = new Map();
+  angleSamples.forEach(s => {
+    const code = String(s.type_code);
+    const angleLower = angleOrigin + Math.floor((s.angle - angleOrigin) / angleBinWidth) * angleBinWidth;
+    if (!angleFrequencies.has(code)) angleFrequencies.set(code, new Map());
+    const bins = angleFrequencies.get(code);
+    bins.set(angleLower, (bins.get(angleLower) || 0) + 1);
+    angleTotals.set(code, (angleTotals.get(code) || 0) + 1);
+  });
+  const angleTypeCodes = [...angleFrequencies.keys()].sort((a, b) => Number(a) - Number(b));
+  const angleRowLabels = angleTypeCodes.map(code => `${typeLabels[code] || `Type ${code}`} (n=${angleTotals.get(code)})`);
+  const angleCells = [];
+  angleTypeCodes.forEach((code, index) => {
+    [...angleFrequencies.get(code)].sort(([a], [b]) => a - b).forEach(([angleLower, count]) => {
+      angleCells.push({
+        code,
+        typeLabel: typeLabels[code] || `Type ${code}`,
+        rowLabel: angleRowLabels[index],
+        angleLower,
+        count,
+        proportion: count / angleTotals.get(code)
+      });
+    });
+  });
+  const maxAngleProportion = Math.max(0, ...angleCells.map(cell => cell.proportion));
+  const anglePoints = angleCells.map(cell => {
+    const intensity = maxAngleProportion ? cell.proportion / maxAngleProportion : 0;
+    return {
+      x: cell.angleLower + (angleBinWidth - 1) / 2,
+      y: cell.rowLabel,
+      r: 8,
+      ...cell,
+      angleUpper: cell.angleLower + angleBinWidth - 1,
+      color: `hsl(${Math.round(120 * (1 - intensity))}, 75%, 48%)`
+    };
+  });
+  const angleAxis = chartAxis();
+  const angleOptions = chartOptions();
+  angleOptions.scales = {
+    x: {
+      ...angleAxis,
+      type: "linear",
+      title: { display: true, text: "Angle brut (valeur capteur)", color: themeColor("--muted") },
+      ticks: { ...angleAxis.ticks, maxTicksLimit: 16, maxRotation: 0 }
+    },
+    y: {
+      ...angleAxis,
+      type: "category",
+      labels: angleRowLabels,
+      offset: true,
+      grid: { ...angleAxis.grid, display: false }
+    }
+  };
+  angleOptions.plugins.legend.display = false;
+  angleOptions.plugins.tooltip = {
+    callbacks: {
+      title: items => items.length ? items[0].raw.typeLabel : "",
+      label: context => {
+        const point = context.raw;
+        return [
+          `Angle brut : ${point.angleLower}-${point.angleUpper}`,
+          `${(point.proportion * 100).toFixed(1)} % du type`,
+          `${point.count} coup(s)`
+        ];
+      }
+    }
+  };
+  mk("chartSessionAngleDistribution", { type: "bubble", data: { datasets: [{
+    label: "Part des coups",
+    data: anglePoints,
+    backgroundColor: anglePoints.map(point => point.color),
+    borderColor: anglePoints.map(point => point.color),
+    borderWidth: 1,
+    pointHoverRadius: 10
+  }] }, options: angleOptions });
+  const rallies = groupConsecutiveShots(sessionShots);
+  const isolatedColor = chartColor(themeColor("--muted"), .55);
+  const rallyAxis = chartAxis();
+  const rallyOptions = chartOptions();
+  rallyOptions.scales = {
+    x: {
+      ...rallyAxis,
+      type: "linear",
+      title: { display: true, text: "Heure du coup (heure capteur)", color: themeColor("--muted") },
+      ticks: { ...rallyAxis.ticks, maxTicksLimit: 18, maxRotation: 0, callback: value => utcTime(Number(value), true) }
+    },
+    y: {
+      ...rallyAxis,
+      beginAtZero: true,
+      ticks: { ...rallyAxis.ticks, precision: 0 },
+      title: { display: true, text: "Coups consécutifs détectés", color: themeColor("--muted") }
+    }
+  };
+  rallyOptions.plugins.tooltip = {
+    callbacks: {
+      title: items => {
+        const group = items[0] && items[0].raw.group;
+        return group ? `${utcDateTime(group.startTs)} — ${utcDateTime(group.endTs)}` : "";
+      },
+      label: context => {
+        const group = context.raw.group;
+        const duration = group.endTs - group.startTs;
+        const kind = group.count === 1 ? "coup isolé" : "coups dans la série";
+        return `${group.count} ${kind} · durée ${duration} s`;
+      }
+    }
+  };
+  mk("chartSessionRallies", { type: "bar", data: { datasets: [{
+    label: "Coups consécutifs",
+    data: rallies.map(group => ({ x: group.startTs, y: group.count, group })),
+    backgroundColor: rallies.map(group => group.count === 1 ? isolatedColor : palette[0]),
+    borderColor: rallies.map(group => group.count === 1 ? isolatedColor : palette[0]),
+    barThickness: 8,
+    maxBarThickness: 12
+  }] }, options: { ...rallyOptions, parsing: false } });
+  const typeCodes = [...new Set(filteredShots.map(s => s.type_code))].sort((a, b) => a - b);
+  const timelineLabels = filteredShots.map(s => {
+    return utcTime(s.ts, true);
+  });
+  const timelineDatasets = typeCodes.map(code => {
+    const color = shotTypeColor(code, palette);
+    return {
+      label: typeLabels[code] || `Type ${code}`,
+      data: filteredShots.map(s => s.type_code === code ? s.vitesse : null),
+      backgroundColor: color,
+      borderColor: color,
+      stack: "shots",
+      barPercentage: 0.9,
+      categoryPercentage: 1
+    };
+  });
+  const timelineAxis = chartAxis();
+  const timelineOptions = chartOptions();
+  timelineOptions.scales = {
+    x: {
+      ...timelineAxis,
+      stacked: true,
+      title: { display: true, text: "Heure du coup", color: themeColor("--muted") },
+      ticks: { ...timelineAxis.ticks, maxTicksLimit: 18, maxRotation: 0 }
+    },
+    y: {
+      ...timelineAxis,
+      stacked: true,
+      beginAtZero: true,
+      title: { display: true, text: "Vitesse (km/h)", color: themeColor("--muted") }
+    }
+  };
+  timelineOptions.plugins.tooltip = {
+    mode: "index",
+    intersect: false,
+    filter: item => Number.isFinite(item.parsed.y),
+    callbacks: {
+      title: items => items.length ? utcDateTime(filteredShots[items[0].dataIndex].ts) : "",
+      label: context => `${context.dataset.label}: ${Number(context.parsed.y).toFixed(1)} km/h`
+    }
+  };
+  timelineOptions.plugins.zoom = {
+    limits: { x: { min: "original", max: "original" } },
+    zoom: {
+      wheel: { enabled: true },
+      drag: {
+        enabled: true,
+        backgroundColor: chartColor(themeColor("--accent"), .2),
+        borderColor: themeColor("--accent"),
+        borderWidth: 1
+      },
+      mode: "x",
+      onZoomComplete: ({ chart }) => syncTimelineScrollbar(chart)
+    }
+  };
+  mk("chartSessionTimeline", { type: "bar", data: { labels: timelineLabels, datasets: timelineDatasets }, options: timelineOptions });
+  syncTimelineScrollbar(charts.chartSessionTimeline);
+}
+function renderTable(sm) {
+  sessionsBody.innerHTML = "";
+  sm.forEach(s => {
+    const tr = document.createElement("tr");
+    const values = [
+      s.session,
+      sessionMetadata.get(s.session) || "—",
+      s.count,
+      s.avgSpeed.toFixed(1),
+      s.maxSpeed.toFixed(1),
+      s.avgForce.toFixed(1),
+      `${s.sweetPct.toFixed(0)} %`
+    ];
+    values.forEach(value => {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    });
+    tr.onclick = () => {
+      sessionSelect.value = s.session;
+      renderSessionPartner(s.session, true);
+      render(s.session);
+    };
+    sessionsBody.appendChild(tr);
+  });
+}
+function renderPartnerMixChart(chartId, emptyId, categoryField, labelMap, colorForCode, emptyText, sampleDescription) {
+  const summaries = summarizePartnerCategoryMix(allShots, categoryField);
+  const emptyMessage = document.getElementById(emptyId);
+  const canvas = document.getElementById(chartId);
+  if (!summaries.length) {
+    emptyMessage.hidden = false;
+    emptyMessage.textContent = emptyText;
+    canvas.hidden = true;
+    if (charts[chartId]) { charts[chartId].destroy(); delete charts[chartId]; }
+    return;
+  }
+
+  emptyMessage.hidden = true;
+  canvas.hidden = false;
+  const categoryCodes = [...new Set(summaries.flatMap(partner => [...partner.categoryShares.keys()]))]
+    .sort((a, b) => Number(a) - Number(b));
+  const options = chartOptions("Part moyenne par séance (%)");
+  options.scales.y.beginAtZero = true;
+  options.scales.y.max = 100;
+  options.scales.y.ticks = { ...options.scales.y.ticks, callback: value => `${value} %` };
+  options.scales.x.ticks.maxRotation = 45;
+  options.scales.x.ticks.minRotation = 0;
+  options.plugins.tooltip = { callbacks: {
+    footer: items => `${summaries[items[0].dataIndex].sessions} séance(s) ${sampleDescription}`
+  } };
+  mk(chartId, {
+    type: "bar",
+    data: {
+      labels: summaries.map(partner => partner.name),
+      datasets: categoryCodes.map(code => ({
+        label: labelMap[code] || `Type ${code}`,
+        data: summaries.map(partner => +(partner.categoryShares.get(code) || 0).toFixed(1)),
+        backgroundColor: colorForCode(code)
+      }))
+    },
+    options
+  });
+}
+function renderPartnerComparison() {
+  const chartsBox = document.getElementById("partnerComparisonCharts");
+  const emptyMessage = document.getElementById("partnerComparisonEmpty");
+  const chartIds = ["chartPartnerSpeed", "chartPartnerShots", "chartPartnerTypes", "chartPartnerSessions", "chartPartnerHands"];
+  const summaries = summarizePartnerComparisons(allShots);
+  if (!summaries.length) {
+    chartsBox.hidden = true;
+    emptyMessage.hidden = false;
+    emptyMessage.textContent = sessionMetadataLoadError
+      ? `Impossible de charger les partenaires : ${sessionMetadataLoadError}.`
+      : "Attribuez un nom à au moins une séance pour afficher les comparaisons.";
+    chartIds.forEach(id => {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    });
+    renderPartnerForceSpeedHeatmaps();
+    return;
+  }
+
+  emptyMessage.hidden = true;
+  chartsBox.hidden = false;
+  renderPartnerForceSpeedHeatmaps();
+  const labels = summaries.map(summary => summary.name);
+  const palette = chartPalette();
+  const speedOptions = chartOptions("Vitesse (km/h)");
+  speedOptions.scales.x.ticks.maxRotation = 45;
+  speedOptions.scales.x.ticks.minRotation = 0;
+  mk("chartPartnerSpeed", {
+    type: "bar",
+    data: { labels, datasets: [
+      { label: "Minimum moyen", data: summaries.map(summary => +summary.avgMinSpeed.toFixed(1)), backgroundColor: palette[4] },
+      { label: "Moyenne", data: summaries.map(summary => +summary.avgSpeed.toFixed(1)), backgroundColor: palette[0] },
+      { label: "Maximum moyen", data: summaries.map(summary => +summary.avgMaxSpeed.toFixed(1)), backgroundColor: palette[2] }
+    ] },
+    options: speedOptions
+  });
+  mk("chartPartnerShots", {
+    type: "bar",
+    data: { labels, datasets: [
+      { label: "Coups moyens par séance", data: summaries.map(summary => +summary.avgShots.toFixed(1)), backgroundColor: palette[1] }
+    ] },
+    options: chartOptions("Coups / séance")
+  });
+  renderPartnerMixChart("chartPartnerTypes", "partnerTypesEmpty", "type_code", typeLabels,
+    code => shotTypeColor(code, palette), "Aucun type de coup renseigné pour les partenaires attribués.", "avec type de coup renseigné");
+  renderPartnerMixChart("chartPartnerHands", "partnerHandsEmpty", "hand_code", handLabels,
+    code => Number(code) === 1 ? palette[0] : palette[4], "Aucun coup droit ou revers renseigné pour les partenaires attribués.", "avec main renseignée");
+  mk("chartPartnerSessions", {
+    type: "bar",
+    data: { labels, datasets: [
+      { label: "Séances renseignées", data: summaries.map(summary => summary.sessions), backgroundColor: palette[3] }
+    ] },
+    options: chartOptions("Nombre de séances")
+  });
+}
+function renderPartnerEvolution() {
+  const chartsBox = document.getElementById("partnerEvolutionCharts");
+  const emptyMessage = document.getElementById("partnerEvolutionEmpty");
+  const rateEmptyMessage = document.getElementById("partnerEvolutionRateEmpty");
+  const rateCanvas = document.getElementById("chartPartnerEvolutionRate");
+  const exchangeLengthEmptyMessage = document.getElementById("partnerEvolutionExchangeLengthEmpty");
+  const exchangeLengthCanvas = document.getElementById("chartPartnerEvolutionExchangeLength");
+  const chartIds = [
+    "chartPartnerEvolutionSpeed",
+    "chartPartnerEvolutionRate",
+    "chartPartnerEvolutionExchanges",
+    "chartPartnerEvolutionExchangeLength"
+  ];
+  const summaries = summarizePartnerSessionTrends(allShots);
+  if (!summaries.length) {
+    chartsBox.hidden = true;
+    emptyMessage.hidden = false;
+    rateEmptyMessage.hidden = true;
+    rateCanvas.hidden = false;
+    emptyMessage.textContent = sessionMetadataLoadError
+      ? `Impossible de charger les adversaires : ${sessionMetadataLoadError}.`
+      : "Attribuez un adversaire à au moins une séance pour afficher les courbes.";
+    chartIds.forEach(id => {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    });
+    return;
+  }
+
+  emptyMessage.hidden = true;
+  chartsBox.hidden = false;
+  const partners = new Map();
+  summaries.forEach(summary => {
+    const key = summary.name.toLowerCase();
+    if (!partners.has(key)) partners.set(key, { name: summary.name, sessions: new Map() });
+    partners.get(key).sessions.set(summary.session, summary);
+  });
+  const partnerSeries = [...partners.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const palette = chartPalette();
+  partnerSeries.forEach((partner, index) => { partner.colorIndex = index; });
+  const statisticsFor = field => partnerSeries.map(partner => {
+    const values = [...partner.sessions.values()]
+      .map(summary => summary[field])
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
+    if (!values.length) return null;
+    const middle = Math.floor(values.length / 2);
+    const median = values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+    return {
+      name: partner.name,
+      count: values.length,
+      median,
+      average: avg(values),
+      min: values[0],
+      max: values[values.length - 1],
+      colorIndex: partner.colorIndex
+    };
+  }).filter(Boolean).sort((a, b) => b.median - a.median || a.name.localeCompare(b.name));
+  const renderMetricChart = (chartId, field, unit) => {
+    const statistics = statisticsFor(field);
+    if (!statistics.length) return false;
+    const axis = chartAxis();
+    const options = chartOptions();
+    options.indexAxis = "y";
+    options.scales.x = {
+      ...axis,
+      beginAtZero: true,
+      title: { display: true, text: unit, color: themeColor("--muted") }
+    };
+    options.scales.y = {
+      ...axis,
+      grid: { ...axis.grid, display: false }
+    };
+    options.plugins.legend.display = false;
+    options.plugins.tooltip = {
+      callbacks: {
+        label: context => `Médiane : ${statistics[context.dataIndex].median.toFixed(1)} ${unit}`,
+        afterLabel: context => {
+          const item = statistics[context.dataIndex];
+          return [
+            `Moyenne : ${item.average.toFixed(1)} ${unit}`,
+            `Min–max : ${item.min.toFixed(1)}–${item.max.toFixed(1)} ${unit}`,
+            `Séances : ${item.count}`
+          ];
+        }
+      }
+    };
+    mk(chartId, {
+      type: "bar",
+      data: {
+        labels: statistics.map(item => `${item.name} (n=${item.count})`),
+        datasets: [{
+          label: `Médiane (${unit})`,
+          data: statistics.map(item => +item.median.toFixed(1)),
+          backgroundColor: statistics.map(item => palette[item.colorIndex % palette.length]),
+          borderRadius: 4
+        }]
+      },
+      options
+    });
+    return true;
+  };
+  renderMetricChart("chartPartnerEvolutionSpeed", "avgSpeed", "km/h");
+  const hasRateData = renderMetricChart("chartPartnerEvolutionRate", "shotsPerHour", "coups/heure");
+  renderMetricChart("chartPartnerEvolutionExchanges", "exchangeCount", "échanges/séance");
+  const hasExchangeLengthData = renderMetricChart("chartPartnerEvolutionExchangeLength", "avgShotsPerExchange", "coups/échange");
+  rateEmptyMessage.hidden = hasRateData;
+  rateCanvas.hidden = !hasRateData;
+  if (!hasRateData && charts.chartPartnerEvolutionRate) {
+    charts.chartPartnerEvolutionRate.destroy();
+    delete charts.chartPartnerEvolutionRate;
+  }
+  exchangeLengthEmptyMessage.hidden = hasExchangeLengthData;
+  exchangeLengthCanvas.hidden = !hasExchangeLengthData;
+  if (!hasExchangeLengthData && charts.chartPartnerEvolutionExchangeLength) {
+    charts.chartPartnerEvolutionExchangeLength.destroy();
+    delete charts.chartPartnerEvolutionExchangeLength;
+  }
+}
+function renderSessionSelector(sm) {
+  const select = document.getElementById("sessionSelect");
+  const previous = select.value || "ALL";
+  select.replaceChildren();
+  const allOption = document.createElement("option");
+  allOption.value = "ALL";
+  allOption.textContent = `Toutes les séances (${allShots.length} coups)`;
+  select.appendChild(allOption);
+  sm.forEach(s => {
+    const option = document.createElement("option");
+    const partner = sessionMetadata.get(s.session);
+    option.value = s.session;
+    option.textContent = `${s.session}${partner ? ` — ${partner}` : ""} (${s.count} coups)`;
+    select.appendChild(option);
+  });
+  select.value = sm.some(s => s.session === previous) ? previous : "ALL";
+}
+function updatePartnerSaveButton() {
+  const button = document.getElementById("savePartnerBtn");
+  const partner = document.getElementById("partnerNameInput").value.trim();
+  button.disabled = partnerFormSession === "ALL" || !partner || button.dataset.saving === "true";
+}
+function renderSessionPartner(session, force = false) {
+  if (!force && partnerFormSession === session) return;
+  partnerFormSession = session;
+  const hasSession = session !== "ALL";
+  const partner = sessionMetadata.get(session) || "";
+  document.getElementById("editPartnerBtn").disabled = allShots.length === 0;
+  const dialogSessionSelect = document.getElementById("partnerDialogSessionSelect");
+  dialogSessionSelect.value = hasSession ? session : "";
+  const prompt = document.getElementById("partnerPrompt");
+  const partnerInput = document.getElementById("partnerNameInput");
+  const status = document.getElementById("partnerStatus");
+  prompt.textContent = hasSession ? `Séance du ${session}` : "Choisissez une séance dans le menu pour lui attribuer un partenaire.";
+  partnerInput.disabled = !hasSession;
+  partnerInput.value = partner;
+  if (sessionMetadataLoadError) {
+    status.textContent = `Lecture de l’onglet « seances » impossible : ${sessionMetadataLoadError}.`;
+  } else {
+    status.textContent = partner ? "Partenaire chargé." : hasSession ? "Aucun partenaire enregistré pour cette séance." : "";
+  }
+  updatePartnerSaveButton();
+}
+function openPartnerEditor() {
+  const dialogSessionSelect = document.getElementById("partnerDialogSessionSelect");
+  dialogSessionSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Choisir une séance";
+  dialogSessionSelect.appendChild(placeholder);
+  summarize(allShots).forEach(summary => {
+    const option = document.createElement("option");
+    const partner = sessionMetadata.get(summary.session);
+    option.value = summary.session;
+    option.textContent = `${summary.session}${partner ? ` — ${partner}` : ""}`;
+    dialogSessionSelect.appendChild(option);
+  });
+  const selectedSession = document.getElementById("sessionSelect").value;
+  dialogSessionSelect.value = selectedSession === "ALL" ? "" : selectedSession;
+  const session = dialogSessionSelect.value || "ALL";
+  renderSessionPartner(session, true);
+  document.getElementById("partnerDialog").showModal();
+  (session === "ALL" ? dialogSessionSelect : document.getElementById("partnerNameInput")).focus();
+}
+async function saveSessionPartner() {
+  const session = document.getElementById("partnerDialogSessionSelect").value;
+  const partenaire = document.getElementById("partnerNameInput").value.trim();
+  const button = document.getElementById("savePartnerBtn");
+  const status = document.getElementById("partnerStatus");
+  if (session === "ALL" || !partenaire) {
+    status.textContent = "Choisissez une séance et saisissez le nom du partenaire.";
+    return;
+  }
+
+  button.dataset.saving = "true";
+  updatePartnerSaveButton();
+  status.textContent = "Enregistrement du partenaire...";
+  try {
+    const response = await fetch(SEANCES_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session, partenaire })
+    });
+    const responseText = await response.text();
+    if (!response.ok) throw new Error(`HTTP ${response.status}${responseText ? ` : ${responseText.slice(0, 250)}` : ""}`);
+    if (!responseText.trim()) throw new Error("n8n a répondu sans confirmation.");
+    let result;
+    try { result = JSON.parse(responseText); }
+    catch (_) { throw new Error(`réponse non JSON de n8n : ${responseText.slice(0, 250)}`); }
+    if (result && typeof result === "object" && (result.success === false || result.ok === false || result.error)) {
+      throw new Error(result.message || String(result.error || "n8n a signalé un échec."));
+    }
+
+    sessionMetadata.set(session, partenaire);
+    const summaries = summarize(allShots);
+    renderSessionSelector(summaries);
+    document.getElementById("sessionSelect").value = session;
+    document.getElementById("partnerDialogSessionSelect").value = session;
+    renderTable(summaries);
+    renderSessionPartner(session, true);
+    renderPartnerComparison();
+    renderPartnerEvolution();
+    status.textContent = "Partenaire enregistré.";
+    document.getElementById("partnerDialog").close();
+  } catch (error) {
+    status.textContent = `Échec de l’enregistrement : ${error.message || error}. Vérifiez la réponse du workflow et ses réglages CORS.`;
+  } finally {
+    button.dataset.saving = "false";
+    updatePartnerSaveButton();
+  }
+}
+function setActiveTab(tab) {
+  const isDashboard = tab === "dashboard";
+  const isAnalysis = tab === "analysis";
+  const isPartnerComparison = tab === "partnerComparison";
+  const isPartnerEvolution = tab === "partnerEvolution";
+  dashboardPanel.hidden = !isDashboard;
+  sessionAnalysisPanel.hidden = !isAnalysis;
+  partnerComparisonPanel.hidden = !isPartnerComparison;
+  partnerEvolutionPanel.hidden = !isPartnerEvolution;
+  dashboardTab.setAttribute("aria-selected", String(isDashboard));
+  analysisTab.setAttribute("aria-selected", String(isAnalysis));
+  partnerComparisonTab.setAttribute("aria-selected", String(isPartnerComparison));
+  partnerEvolutionTab.setAttribute("aria-selected", String(isPartnerEvolution));
+  dashboardTab.tabIndex = isDashboard ? 0 : -1;
+  analysisTab.tabIndex = isAnalysis ? 0 : -1;
+  partnerComparisonTab.tabIndex = isPartnerComparison ? 0 : -1;
+  partnerEvolutionTab.tabIndex = isPartnerEvolution ? 0 : -1;
+  if (isAnalysis) requestAnimationFrame(() => ["chartSessionShots", "chartSessionSpeed", "chartSessionForce", "chartSessionTypes", "chartSessionTypeSpeed", "chartSessionTypeForce", "chartSessionAngleDistribution", "chartSessionForceSpeed", "chartSessionRallies", "chartSessionTimeline"].forEach(id => {
+    if (charts[id]) charts[id].resize();
+  }));
+  if (isPartnerComparison) requestAnimationFrame(() => ["chartPartnerSpeed", "chartPartnerShots", "chartPartnerTypes", "chartPartnerSessions", "chartPartnerHands"].forEach(id => {
+    if (charts[id]) charts[id].resize();
+  }));
+  if (isPartnerEvolution) requestAnimationFrame(() => ["chartPartnerEvolutionSpeed", "chartPartnerEvolutionRate", "chartPartnerEvolutionExchanges", "chartPartnerEvolutionExchangeLength"].forEach(id => {
+    if (charts[id]) charts[id].resize();
+  }));
+}
+async function loadData() {
+  errorBox.style.display = "none"; status.textContent = "Chargement depuis Google Sheets...";
+  try {
+    const [reg, coups, seances] = await Promise.all([
+      fetchCSV(URL_REGLAGES).catch(() => []),
+      fetchCSV(URL_COUPS),
+      fetchCSV(URL_SEANCES)
+        .then(rows => ({ rows, error: "" }))
+        .catch(error => ({ rows: [], error: error.message || String(error) }))
+    ]);
+    parseReglages(reg);
+    allShots = parseCoups(coups);
+    sessionMetadata = parseSessionMetadata(seances.rows);
+    sessionMetadataLoadError = seances.error;
+    const sm = summarize(allShots);
+    renderSessionSelector(sm);
+    renderTable(sm);
+    renderSessionPartner(sessionSelect.value, true);
+    renderPartnerComparison();
+    renderPartnerEvolution();
+    render(sessionSelect.value);
+    status.textContent = `${allShots.length} coups sur ${sm.length} séance(s).`;
+  } catch (e) {
+    status.textContent = "Échec du chargement.";
+    errorBox.style.display = "block";
+    errorBox.textContent = `Erreur : ${e.message}. Vérifiez le partage du Sheet (lecteur, lien) et ouvrez la page via http://localhost ou https.`;
+  }
+}
+sessionSelect.onchange = e => {
+  renderSessionPartner(e.target.value, true);
+  render(e.target.value);
+};
+sessionTypeFilter.onchange = () => render(sessionSelect.value);
+partnerNameInput.oninput = updatePartnerSaveButton;
+partnerForm.onsubmit = event => {
+  event.preventDefault();
+  saveSessionPartner();
+};
+editPartnerBtn.onclick = openPartnerEditor;
+closePartnerDialogBtn.onclick = () => partnerDialog.close();
+partnerDialogSessionSelect.onchange = event => {
+  const session = event.target.value || "ALL";
+  sessionSelect.value = session;
+  renderSessionPartner(session, true);
+  render(session);
+};
+themeSelect.onchange = e => {
+  document.body.dataset.theme = e.target.value;
+  document.querySelector('meta[name="theme-color"]').content = themeColor("--bg");
+  render(sessionSelect.value);
+  renderPartnerComparison();
+  renderPartnerEvolution();
+};
+dashboardTab.onclick = () => setActiveTab("dashboard");
+analysisTab.onclick = () => setActiveTab("analysis");
+partnerComparisonTab.onclick = () => setActiveTab("partnerComparison");
+partnerEvolutionTab.onclick = () => setActiveTab("partnerEvolution");
+resetTimelineZoomBtn.onclick = () => {
+  if (charts.chartSessionTimeline) {
+    charts.chartSessionTimeline.resetZoom();
+    syncTimelineScrollbar();
+  }
+};
+timelineScrollbar.oninput = event => {
+  const chart = charts.chartSessionTimeline;
+  if (!chart) return;
+  const scale = chart.scales.x;
+  const firstVisible = Math.max(0, Math.floor(scale.min));
+  const lastVisible = Math.min(chart.data.labels.length - 1, Math.ceil(scale.max));
+  const visibleCount = Math.max(1, lastVisible - firstVisible + 1);
+  const first = Number(event.target.value);
+  chart.options.scales.x.min = first;
+  chart.options.scales.x.max = Math.min(chart.data.labels.length - 1, first + visibleCount - 1);
+  chart.update("none");
+  syncTimelineScrollbar(chart);
+};
+reloadBtn.onclick = loadData;
+syncBtn.onclick = syncSensor;
+batteryBtn.onclick = readBatteryOnly;
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+loadData();
+</script>
+</body>
+</html>
