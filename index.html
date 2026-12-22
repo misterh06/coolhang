@@ -45,6 +45,8 @@ button:disabled{opacity:.5;cursor:wait}
 .partner-comparison-pair>.chart-note{grid-column:1/-1;margin:0}
 .partner-comparison-type-row>.card,.partner-comparison-pair>.card{min-width:0}
 .partner-comparison-type-row canvas,.partner-comparison-pair canvas{max-width:100%}
+.partner-speed-distributions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.partner-speed-distributions>.card{min-width:0}
 @media(max-width:700px){.chart-pair-wide{grid-template-columns:1fr}}
 @media(max-width:700px){.partner-comparison-type-row{grid-template-columns:1fr}}
 @media(max-width:700px){.partner-comparison-pair{grid-template-columns:1fr}}
@@ -157,7 +159,17 @@ tr:hover td{background:var(--row-hover);cursor:pointer}
     </div>
     <div id="sessionAnalysisCharts" class="charts" hidden>
       <div class="card"><h2>Nombre de coups par tranche de 5 minutes</h2><div class="chart-box"><canvas id="chartSessionShots"></canvas></div></div>
-      <div class="card"><h2>Vitesse moyenne (km/h) par tranche de 5 minutes</h2><div class="chart-box"><canvas id="chartSessionSpeed"></canvas></div></div>
+      <div class="card">
+        <h2>Vitesse moyenne (km/h)</h2>
+        <div class="session-filter">
+          <label for="speedChartGrouping">Regrouper par</label>
+          <select id="speedChartGrouping">
+            <option value="5minutes">Tranches de 5 minutes</option>
+            <option value="10shots">Paquets de 10 coups</option>
+          </select>
+        </div>
+        <div class="chart-box"><canvas id="chartSessionSpeed"></canvas></div>
+      </div>
       <div class="card"><h2>Force moyenne et maximale par tranche de 5 minutes (valeur brute)</h2><div class="chart-box"><canvas id="chartSessionForce"></canvas></div></div>
       <div class="card"><h2>Coups par type</h2><div class="chart-box"><canvas id="chartSessionTypes"></canvas></div></div>
       <div class="card"><h2>Vitesses moyenne, maximale et minimale par type (km/h)</h2><div class="chart-box"><canvas id="chartSessionTypeSpeed"></canvas></div></div>
@@ -189,6 +201,11 @@ tr:hover td{background:var(--row-hover);cursor:pointer}
     <p id="partnerComparisonEmpty">Chargement des statistiques partenaires...</p>
     <div id="partnerComparisonCharts" class="charts" hidden>
       <div class="card chart-wide"><h2>Vitesses min., moyenne et max. par séance (km/h)</h2><div class="chart-box"><canvas id="chartPartnerSpeed"></canvas></div></div>
+      <div class="card chart-wide">
+        <h2>Distribution moyenne des vitesses par partenaire</h2>
+        <p class="chart-note">Pour chaque partenaire, chaque barre indique le nombre moyen de coups par tranche de 5 km/h, moyenné sur ses séances (séances sans coup dans une tranche incluses avec zéro). Les couleurs reprennent le dégradé du tableau de bord.</p>
+        <div id="partnerSpeedDistributions" class="partner-speed-distributions"></div>
+      </div>
       <div class="partner-comparison-type-row">
         <p class="chart-note">Les coups sont moyennés par séance. Pour les types, chaque séance est exprimée en pourcentage de ses coups classés, puis moyennée par partenaire : les séances longues ne pèsent donc pas davantage.</p>
         <div class="card"><h2>Coups moyens par séance</h2><div class="chart-box"><canvas id="chartPartnerShots"></canvas></div></div>
@@ -549,6 +566,41 @@ function summarize(shots) {
     sweetPct: arr.filter(x => x.sweet === 1).length / arr.length * 100
   })).sort((a, b) => b.minTs - a.minTs);
 }
+function summarizeSpeedBuckets(shots, grouping) {
+  const ordered = [...shots].sort((a, b) => a.ts - b.ts);
+  if (grouping === "10shots") {
+    const groups = [];
+    for (let start = 0; start < ordered.length; start += 10) {
+      const group = ordered.slice(start, start + 10);
+      const speeds = group.map(shot => shot.vitesse).filter(Number.isFinite);
+      groups.push({
+        label: `Coups ${start + 1}–${start + group.length}`,
+        avgSpeed: speeds.length ? avg(speeds) : null
+      });
+    }
+    return groups;
+  }
+
+  if (!ordered.length) return [];
+  const intervalSeconds = 5 * 60;
+  const firstTs = ordered[0].ts;
+  const bucketCount = Math.floor((ordered[ordered.length - 1].ts - firstTs) / intervalSeconds) + 1;
+  const buckets = Array.from({ length: bucketCount }, (_, index) => ({
+    label: utcTime(firstTs + index * intervalSeconds),
+    speedTotal: 0,
+    speedCount: 0
+  }));
+  ordered.forEach(shot => {
+    if (!Number.isFinite(shot.vitesse)) return;
+    const bucket = buckets[Math.floor((shot.ts - firstTs) / intervalSeconds)];
+    bucket.speedTotal += shot.vitesse;
+    bucket.speedCount++;
+  });
+  return buckets.map(bucket => ({
+    label: bucket.label,
+    avgSpeed: bucket.speedCount ? bucket.speedTotal / bucket.speedCount : null
+  }));
+}
 function summarizePartnerComparisons(shots) {
   const shotsBySession = new Map();
   shots.forEach(shot => {
@@ -582,6 +634,38 @@ function summarizePartnerComparisons(shots) {
     avgSpeed: partner.avgSpeedTotal / partner.sessions,
     avgMaxSpeed: partner.maxSpeedTotal / partner.sessions
   })).sort((a, b) => a.name.localeCompare(b.name));
+}
+function summarizePartnerSpeedDistributions(shots) {
+  const partners = new Map();
+  shots.forEach(shot => {
+    if (!Number.isFinite(shot.vitesse)) return;
+    const name = String(sessionMetadata.get(shot.session) || "").trim();
+    if (!name) return;
+    const partnerKey = name.toLowerCase();
+    if (!partners.has(partnerKey)) partners.set(partnerKey, { name, sessions: new Map() });
+    const sessions = partners.get(partnerKey).sessions;
+    if (!sessions.has(shot.session)) sessions.set(shot.session, new Map());
+    const bins = sessions.get(shot.session);
+    const lower = Math.floor(shot.vitesse / 5) * 5;
+    bins.set(lower, (bins.get(lower) || 0) + 1);
+  });
+
+  const partnerSummaries = [...partners.values()].map(partner => {
+    const bins = new Set([...partner.sessions.values()].flatMap(counts => [...counts.keys()]));
+    const averageCounts = new Map([...bins].map(lower => [
+      lower,
+      [...partner.sessions.values()].reduce((total, counts) => total + (counts.get(lower) || 0), 0) / partner.sessions.size
+    ]));
+    return { name: partner.name, sessions: partner.sessions.size, averageCounts };
+  });
+  const maxBin = Math.max(0, ...partnerSummaries.flatMap(partner => [...partner.averageCounts.keys()]));
+  const speedBins = Array.from({ length: Math.floor(maxBin / 5) + 1 }, (_, index) => index * 5);
+  partnerSummaries.forEach(partner => {
+    speedBins.forEach(lower => {
+      if (!partner.averageCounts.has(lower)) partner.averageCounts.set(lower, 0);
+    });
+  });
+  return partnerSummaries.sort((a, b) => a.name.localeCompare(b.name));
 }
 function summarizePartnerSessionTrends(shots) {
   const shotsBySession = new Map();
@@ -902,6 +986,7 @@ function renderSessionAnalysis(sel, shots) {
   const message = document.getElementById("sessionAnalysisMessage");
   const chartsBox = document.getElementById("sessionAnalysisCharts");
   const typeFilter = document.getElementById("sessionTypeFilter");
+  const speedGrouping = document.getElementById("speedChartGrouping");
   const ids = ["chartSessionShots", "chartSessionSpeed", "chartSessionForce", "chartSessionTypes", "chartSessionTypeSpeed", "chartSessionTypeForce", "chartSessionAngleDistribution", "chartSessionForceSpeed", "chartSessionRallies", "chartSessionTimeline"];
   const sessionShots = shots.filter(s => Number.isFinite(s.ts)).sort((a, b) => a.ts - b.ts);
 
@@ -958,8 +1043,9 @@ function renderSessionAnalysis(sel, shots) {
   mk("chartSessionShots", { type: "bar", data: { labels, datasets: [
     { label: "Coups", data: buckets.map(b => b.count), backgroundColor: palette[0] }
   ] }, options: { ...chartOptions(), scales: { x: timeAxis, y: { ...axis, beginAtZero: true, ticks: { ...axis.ticks, precision: 0 } } } } });
-  mk("chartSessionSpeed", { type: "line", data: { labels, datasets: [
-    { label: "Vitesse moyenne (km/h)", data: buckets.map(b => b.speedCount ? +(b.speedTotal / b.speedCount).toFixed(1) : null), borderColor: palette[1], backgroundColor: palette[1], tension: .25, spanGaps: false }
+  const speedBuckets = summarizeSpeedBuckets(filteredShots, speedGrouping.value);
+  mk("chartSessionSpeed", { type: "line", data: { labels: speedBuckets.map(bucket => bucket.label), datasets: [
+    { label: "Vitesse moyenne (km/h)", data: speedBuckets.map(bucket => Number.isFinite(bucket.avgSpeed) ? +bucket.avgSpeed.toFixed(1) : null), borderColor: palette[1], backgroundColor: palette[1], tension: .25, spanGaps: false }
   ] }, options: chartOptions("Vitesse (km/h)") });
   mk("chartSessionForce", { type: "line", data: { labels, datasets: [
     { label: "Force moyenne", data: buckets.map(b => b.forceCount ? +(b.forceTotal / b.forceCount).toFixed(1) : null), borderColor: palette[3], backgroundColor: palette[3], tension: .25, spanGaps: false },
@@ -1318,8 +1404,14 @@ function renderPartnerMixChart(chartId, emptyId, categoryField, labelMap, colorF
 function renderPartnerComparison() {
   const chartsBox = document.getElementById("partnerComparisonCharts");
   const emptyMessage = document.getElementById("partnerComparisonEmpty");
+  const speedDistributionContainer = document.getElementById("partnerSpeedDistributions");
   const chartIds = ["chartPartnerSpeed", "chartPartnerShots", "chartPartnerTypes", "chartPartnerSessions", "chartPartnerHands"];
   const summaries = summarizePartnerComparisons(allShots);
+  Object.keys(charts).filter(id => id.startsWith("chartPartnerSpeedDistribution_")).forEach(id => {
+    charts[id].destroy();
+    delete charts[id];
+  });
+  speedDistributionContainer.replaceChildren();
   if (!summaries.length) {
     chartsBox.hidden = true;
     emptyMessage.hidden = false;
@@ -1349,6 +1441,39 @@ function renderPartnerComparison() {
       { label: "Maximum moyen", data: summaries.map(summary => +summary.avgMaxSpeed.toFixed(1)), backgroundColor: palette[2] }
     ] },
     options: speedOptions
+  });
+  summarizePartnerSpeedDistributions(allShots).forEach((partner, index) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    const heading = document.createElement("h3");
+    heading.textContent = `${partner.name} — ${partner.sessions} séance(s)`;
+    const chartBox = document.createElement("div");
+    chartBox.className = "chart-box";
+    const canvas = document.createElement("canvas");
+    const chartId = `chartPartnerSpeedDistribution_${index}`;
+    canvas.id = chartId;
+    chartBox.appendChild(canvas);
+    card.append(heading, chartBox);
+    speedDistributionContainer.appendChild(card);
+
+    const speedBins = [...partner.averageCounts.keys()].sort((a, b) => a - b);
+    const options = chartOptions("Coups moyens par séance");
+    options.scales.x.ticks.maxRotation = 60;
+    options.scales.x.ticks.minRotation = 45;
+    mk(chartId, {
+      type: "bar",
+      data: {
+        labels: speedBins.map(lower => `${lower}-${lower + 4} km/h`),
+        datasets: [{
+          label: "Coups moyens par séance",
+          data: speedBins.map(lower => +partner.averageCounts.get(lower).toFixed(2)),
+          backgroundColor: speedBins.map(speedDistributionColor),
+          barThickness: 6,
+          maxBarThickness: 6
+        }]
+      },
+      options
+    });
   });
   mk("chartPartnerShots", {
     type: "bar",
@@ -1618,9 +1743,9 @@ function setActiveTab(tab) {
   if (isAnalysis) requestAnimationFrame(() => ["chartSessionShots", "chartSessionSpeed", "chartSessionForce", "chartSessionTypes", "chartSessionTypeSpeed", "chartSessionTypeForce", "chartSessionAngleDistribution", "chartSessionForceSpeed", "chartSessionRallies", "chartSessionTimeline"].forEach(id => {
     if (charts[id]) charts[id].resize();
   }));
-  if (isPartnerComparison) requestAnimationFrame(() => ["chartPartnerSpeed", "chartPartnerShots", "chartPartnerTypes", "chartPartnerSessions", "chartPartnerHands"].forEach(id => {
-    if (charts[id]) charts[id].resize();
-  }));
+  if (isPartnerComparison) requestAnimationFrame(() => Object.keys(charts)
+    .filter(id => id.startsWith("chartPartner") || id.startsWith("chartPartnerSpeedDistribution_"))
+    .forEach(id => charts[id].resize()));
   if (isPartnerEvolution) requestAnimationFrame(() => ["chartPartnerEvolutionSpeed", "chartPartnerEvolutionRate", "chartPartnerEvolutionExchanges", "chartPartnerEvolutionExchangeLength"].forEach(id => {
     if (charts[id]) charts[id].resize();
   }));
@@ -1658,6 +1783,7 @@ sessionSelect.onchange = e => {
   render(e.target.value);
 };
 sessionTypeFilter.onchange = () => render(sessionSelect.value);
+speedChartGrouping.onchange = () => render(sessionSelect.value);
 partnerNameInput.oninput = updatePartnerSaveButton;
 partnerForm.onsubmit = event => {
   event.preventDefault();
