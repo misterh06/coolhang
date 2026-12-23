@@ -4,3 +4,10 @@
 !manifest.json
 !sw.js
 !icon.svg
+!apk/
+!apk/**
+apk/.gradle/
+apk/**/build/
+apk/local.properties
+apk/**/*.apk
+apk/**/*.aab

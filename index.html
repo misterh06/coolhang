@@ -51,6 +51,12 @@ button:disabled{opacity:.5;cursor:wait}
 @media(max-width:700px){.partner-comparison-type-row{grid-template-columns:1fr}}
 @media(max-width:700px){.partner-comparison-pair{grid-template-columns:1fr}}
 .session-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.partner-analysis-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.partner-analysis-filter label{color:var(--muted)}
+.partner-analysis-filter select{min-width:min(280px,100%)}
+.partner-analysis-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.partner-analysis-summary span{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--muted)}
+.partner-analysis-summary strong{color:var(--text)}
 .session-filter label{color:var(--muted)}
 .partner-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
 .partner-fields label{display:grid;gap:6px;color:var(--muted);font-size:.9rem}
@@ -113,6 +119,7 @@ tr:hover td{background:var(--row-hover);cursor:pointer}
   <button class="tab" id="analysisTab" type="button" role="tab" aria-selected="false" aria-controls="sessionAnalysisPanel" tabindex="-1">Analyse de séance</button>
   <button class="tab" id="partnerComparisonTab" type="button" role="tab" aria-selected="false" aria-controls="partnerComparisonPanel" tabindex="-1">Comparaison partenaires</button>
   <button class="tab" id="partnerEvolutionTab" type="button" role="tab" aria-selected="false" aria-controls="partnerEvolutionPanel" tabindex="-1">Séances par adversaire</button>
+  <button class="tab" id="partnerAnalysisTab" type="button" role="tab" aria-selected="false" aria-controls="partnerAnalysisPanel" tabindex="-1">Analyse partenaire</button>
 </div>
 
 <main id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab">
@@ -237,6 +244,27 @@ tr:hover td{background:var(--row-hover);cursor:pointer}
       <div class="card"><h2>Coups par heure</h2><p class="chart-note">Calculés sur la durée entre le premier et le dernier coup détecté.</p><p id="partnerEvolutionRateEmpty" class="chart-note" hidden>Aucune séance n’a de durée mesurable entre son premier et son dernier coup.</p><div class="chart-box"><canvas id="chartPartnerEvolutionRate"></canvas></div></div>
       <div class="card"><h2>Échanges par séance</h2><div class="chart-box"><canvas id="chartPartnerEvolutionExchanges"></canvas></div></div>
       <div class="card"><h2>Coups moyens par échange</h2><p id="partnerEvolutionExchangeLengthEmpty" class="chart-note" hidden>Aucune séance ne contient d’échange de plusieurs coups.</p><div class="chart-box"><canvas id="chartPartnerEvolutionExchangeLength"></canvas></div></div>
+    </div>
+  </section>
+</main>
+
+<main id="partnerAnalysisPanel" role="tabpanel" aria-labelledby="partnerAnalysisTab" hidden>
+  <section class="card">
+    <h2>Progression avec un partenaire</h2>
+    <p class="chart-note">Sélectionnez un partenaire pour suivre vos séances dans l’ordre chronologique. Les coups droits et revers sont exprimés en pourcentage des coups dont la main est renseignée, afin de comparer les séances même si leur volume diffère.</p>
+    <div class="partner-analysis-filter">
+      <label for="partnerAnalysisSelect">Partenaire</label>
+      <select id="partnerAnalysisSelect" aria-label="Choisir un partenaire pour l’analyse">
+        <option value="">Chargement des partenaires...</option>
+      </select>
+    </div>
+    <p id="partnerAnalysisEmpty" role="status">Aucune séance avec un partenaire attribué.</p>
+    <div id="partnerAnalysisCharts" class="charts" hidden>
+      <div id="partnerAnalysisSummary" class="partner-analysis-summary chart-wide"></div>
+      <div class="card chart-wide"><h2>Coup droit / revers par séance (%)</h2><p class="chart-note">Part des coups de chaque main parmi les coups avec main renseignée.</p><div class="chart-box"><canvas id="chartPartnerAnalysisHands"></canvas></div></div>
+      <div class="card chart-wide"><h2>Vitesse moyenne / maximale par séance (km/h)</h2><div class="chart-box"><canvas id="chartPartnerAnalysisSpeed"></canvas></div></div>
+      <div class="card chart-wide"><h2>Nombre de coups par séance</h2><div class="chart-box"><canvas id="chartPartnerAnalysisShots"></canvas></div></div>
+      <div class="card chart-wide"><h2>Rythme de la séance (coups / heure)</h2><p class="chart-note">Estimation calculée entre le premier et le dernier coup détecté; une séance avec un seul coup n’a pas de durée mesurable.</p><div class="chart-box"><canvas id="chartPartnerAnalysisRate"></canvas></div></div>
     </div>
   </section>
 </main>
@@ -1612,6 +1640,152 @@ function renderPartnerEvolution() {
     delete charts.chartPartnerEvolutionExchangeLength;
   }
 }
+function summarizePartnerProgress(partnerKey) {
+  const shotsBySession = new Map();
+  allShots.forEach(shot => {
+    const partner = String(sessionMetadata.get(shot.session) || "").trim();
+    if (partner.toLowerCase() !== partnerKey) return;
+    if (!shotsBySession.has(shot.session)) shotsBySession.set(shot.session, []);
+    shotsBySession.get(shot.session).push(shot);
+  });
+
+  return [...shotsBySession].map(([session, shots]) => {
+    const timestamps = shots.map(shot => shot.ts).filter(Number.isFinite);
+    const firstTs = timestamps.length ? Math.min(...timestamps) : NaN;
+    const lastTs = timestamps.length ? Math.max(...timestamps) : NaN;
+    const forehands = shots.filter(shot => shot.hand_code === 1).length;
+    const backhands = shots.filter(shot => shot.hand_code === 0).length;
+    const knownHands = forehands + backhands;
+    return {
+      session,
+      minTs: firstTs,
+      count: shots.length,
+      avgSpeed: avg(shots.map(shot => shot.vitesse).filter(Number.isFinite)),
+      maxSpeed: Math.max(...shots.map(shot => shot.vitesse).filter(Number.isFinite)),
+      forehandPct: knownHands ? forehands / knownHands * 100 : null,
+      backhandPct: knownHands ? backhands / knownHands * 100 : null,
+      shotsPerHour: lastTs > firstTs ? shots.length / ((lastTs - firstTs) / 3600) : null
+    };
+  }).sort((a, b) => a.minTs - b.minTs || a.session.localeCompare(b.session));
+}
+function renderPartnerAnalysis() {
+  const select = document.getElementById("partnerAnalysisSelect");
+  const chartsBox = document.getElementById("partnerAnalysisCharts");
+  const emptyMessage = document.getElementById("partnerAnalysisEmpty");
+  const summaryBox = document.getElementById("partnerAnalysisSummary");
+  const chartIds = [
+    "chartPartnerAnalysisHands", "chartPartnerAnalysisSpeed",
+    "chartPartnerAnalysisShots", "chartPartnerAnalysisRate"
+  ];
+  const previous = select.value;
+  const partners = new Map();
+  summarizePartnerSessionTrends(allShots).forEach(session => {
+    const key = session.name.trim().toLowerCase();
+    if (!partners.has(key)) partners.set(key, session.name.trim());
+  });
+  select.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = partners.size ? "Choisir un partenaire" : "Aucun partenaire disponible";
+  select.appendChild(placeholder);
+  [...partners].sort((a, b) => a[1].localeCompare(b[1])).forEach(([key, name]) => {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = name;
+    select.appendChild(option);
+  });
+
+  if (!partners.size) {
+    select.value = "";
+    chartsBox.hidden = true;
+    summaryBox.replaceChildren();
+    emptyMessage.hidden = false;
+    emptyMessage.textContent = sessionMetadataLoadError
+      ? `Impossible de charger les partenaires : ${sessionMetadataLoadError}.`
+      : "Attribuez un partenaire à au moins une séance pour suivre son évolution.";
+    chartIds.forEach(id => {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    });
+    return;
+  }
+
+  select.value = partners.has(previous) ? previous : select.options[1].value;
+  const sessions = summarizePartnerProgress(select.value);
+  if (!sessions.length) {
+    chartsBox.hidden = true;
+    emptyMessage.hidden = false;
+    emptyMessage.textContent = "Aucune séance exploitable pour ce partenaire.";
+    chartIds.forEach(id => {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    });
+    return;
+  }
+
+  emptyMessage.hidden = true;
+  chartsBox.hidden = false;
+  summaryBox.replaceChildren();
+  [
+    ["Séances", String(sessions.length)],
+    ["Coups enregistrés", String(sessions.reduce((total, session) => total + session.count, 0))]
+  ].forEach(([label, value]) => {
+    const item = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = value;
+    item.append(document.createTextNode(`${label} : `), strong);
+    summaryBox.appendChild(item);
+  });
+
+  const labels = sessions.map(session => session.session);
+  const palette = chartPalette();
+  const line = (label, data, color) => ({
+    label,
+    data,
+    borderColor: color,
+    backgroundColor: color,
+    pointBackgroundColor: color,
+    pointRadius: 3,
+    pointHoverRadius: 5,
+    borderWidth: 2,
+    tension: .25,
+    spanGaps: false
+  });
+  const lineOptions = yTitle => {
+    const options = chartOptions(yTitle);
+    options.scales.y.beginAtZero = true;
+    return options;
+  };
+  mk("chartPartnerAnalysisHands", {
+    type: "line",
+    data: { labels, datasets: [
+      line(handLabels[1] || "Coup droit", sessions.map(session => session.forehandPct), palette[0]),
+      line(handLabels[0] || "Revers", sessions.map(session => session.backhandPct), palette[4])
+    ] },
+    options: lineOptions("Part des coups (%)")
+  });
+  mk("chartPartnerAnalysisSpeed", {
+    type: "line",
+    data: { labels, datasets: [
+      line("Vitesse moyenne", sessions.map(session => +session.avgSpeed.toFixed(1)), palette[0]),
+      line("Vitesse maximale", sessions.map(session => +session.maxSpeed.toFixed(1)), palette[1])
+    ] },
+    options: lineOptions("Vitesse (km/h)")
+  });
+  mk("chartPartnerAnalysisShots", {
+    type: "line",
+    data: { labels, datasets: [
+      line("Nombre de coups", sessions.map(session => session.count), palette[2])
+    ] },
+    options: lineOptions("Coups / séance")
+  });
+  mk("chartPartnerAnalysisRate", {
+    type: "line",
+    data: { labels, datasets: [
+      line("Coups par heure", sessions.map(session => Number.isFinite(session.shotsPerHour)
+        ? +session.shotsPerHour.toFixed(1) : null), palette[3])
+    ] },
+    options: lineOptions("Coups / heure")
+  });
+}
 function renderSessionSelector(sm) {
   const select = document.getElementById("sessionSelect");
   const previous = select.value || "ALL";
@@ -1714,6 +1888,7 @@ async function saveSessionPartner() {
     renderSessionPartner(session, true);
     renderPartnerComparison();
     renderPartnerEvolution();
+    renderPartnerAnalysis();
     status.textContent = "Partenaire enregistré.";
     document.getElementById("partnerDialog").close();
   } catch (error) {
@@ -1728,18 +1903,22 @@ function setActiveTab(tab) {
   const isAnalysis = tab === "analysis";
   const isPartnerComparison = tab === "partnerComparison";
   const isPartnerEvolution = tab === "partnerEvolution";
+  const isPartnerAnalysis = tab === "partnerAnalysis";
   dashboardPanel.hidden = !isDashboard;
   sessionAnalysisPanel.hidden = !isAnalysis;
   partnerComparisonPanel.hidden = !isPartnerComparison;
   partnerEvolutionPanel.hidden = !isPartnerEvolution;
+  partnerAnalysisPanel.hidden = !isPartnerAnalysis;
   dashboardTab.setAttribute("aria-selected", String(isDashboard));
   analysisTab.setAttribute("aria-selected", String(isAnalysis));
   partnerComparisonTab.setAttribute("aria-selected", String(isPartnerComparison));
   partnerEvolutionTab.setAttribute("aria-selected", String(isPartnerEvolution));
+  partnerAnalysisTab.setAttribute("aria-selected", String(isPartnerAnalysis));
   dashboardTab.tabIndex = isDashboard ? 0 : -1;
   analysisTab.tabIndex = isAnalysis ? 0 : -1;
   partnerComparisonTab.tabIndex = isPartnerComparison ? 0 : -1;
   partnerEvolutionTab.tabIndex = isPartnerEvolution ? 0 : -1;
+  partnerAnalysisTab.tabIndex = isPartnerAnalysis ? 0 : -1;
   if (isAnalysis) requestAnimationFrame(() => ["chartSessionShots", "chartSessionSpeed", "chartSessionForce", "chartSessionTypes", "chartSessionTypeSpeed", "chartSessionTypeForce", "chartSessionAngleDistribution", "chartSessionForceSpeed", "chartSessionRallies", "chartSessionTimeline"].forEach(id => {
     if (charts[id]) charts[id].resize();
   }));
@@ -1747,6 +1926,12 @@ function setActiveTab(tab) {
     .filter(id => id.startsWith("chartPartner") || id.startsWith("chartPartnerSpeedDistribution_"))
     .forEach(id => charts[id].resize()));
   if (isPartnerEvolution) requestAnimationFrame(() => ["chartPartnerEvolutionSpeed", "chartPartnerEvolutionRate", "chartPartnerEvolutionExchanges", "chartPartnerEvolutionExchangeLength"].forEach(id => {
+    if (charts[id]) charts[id].resize();
+  }));
+  if (isPartnerAnalysis) requestAnimationFrame(() => [
+    "chartPartnerAnalysisHands", "chartPartnerAnalysisSpeed",
+    "chartPartnerAnalysisShots", "chartPartnerAnalysisRate"
+  ].forEach(id => {
     if (charts[id]) charts[id].resize();
   }));
 }
@@ -1770,6 +1955,7 @@ async function loadData() {
     renderSessionPartner(sessionSelect.value, true);
     renderPartnerComparison();
     renderPartnerEvolution();
+    renderPartnerAnalysis();
     render(sessionSelect.value);
     status.textContent = `${allShots.length} coups sur ${sm.length} séance(s).`;
   } catch (e) {
@@ -1803,11 +1989,14 @@ themeSelect.onchange = e => {
   render(sessionSelect.value);
   renderPartnerComparison();
   renderPartnerEvolution();
+  renderPartnerAnalysis();
 };
 dashboardTab.onclick = () => setActiveTab("dashboard");
 analysisTab.onclick = () => setActiveTab("analysis");
 partnerComparisonTab.onclick = () => setActiveTab("partnerComparison");
 partnerEvolutionTab.onclick = () => setActiveTab("partnerEvolution");
+partnerAnalysisTab.onclick = () => setActiveTab("partnerAnalysis");
+partnerAnalysisSelect.onchange = renderPartnerAnalysis;
 resetTimelineZoomBtn.onclick = () => {
   if (charts.chartSessionTimeline) {
     charts.chartSessionTimeline.resetZoom();
